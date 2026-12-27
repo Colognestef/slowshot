@@ -46,7 +46,8 @@ const party = (env, id) => {
 async function route(req, env) {
   const path = new URL(req.url).pathname;
   if (path === '/parties' && req.method === 'POST') {
-    if (!env.HOST_PASSWORD || env.HOST_PASSWORD.length < 12) throw new Fail(503, 'no_password_set');
+    if (!env.HOST_PASSWORD) throw new Fail(503, 'no_password_set');
+    if (env.HOST_PASSWORD.length < 12) throw new Fail(503, 'password_too_short');
     if (!(await env.HOST_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' })).success) throw new Fail(429, 'slow_down');
     if (!crypto.subtle.timingSafeEqual(await hash(bearer(req)), await hash(env.HOST_PASSWORD))) throw new Fail(401, 'wrong_password');
     const b = await body(req), id = random(12), hostToken = random(24);
