@@ -1,7 +1,7 @@
 {
-  // Der Party-Server. Cloudflare liest diese Datei beim Veröffentlichen.
+  // Der Party-Server. Liegt im Hauptverzeichnis, damit Cloudflare sie ohne weitere Einstellung findet.
   "name": "slowshot-party",
-  "main": "src/index.js",
+  "main": "server/src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
