@@ -19,24 +19,24 @@
 
 <!-- Film einlegen -->
 <main id="load" class="view sleeve" hidden>
-  <svg class="sun" id="clock" viewBox="0 0 400 400" aria-hidden="true"></svg>
   <div class="load-body">
+    <svg class="sun" id="clock" viewBox="0 0 400 400" aria-hidden="true"></svg>
     <h1>Neun Uhr</h1>
     <p class="lead">Heute knipsen, morgen um neun die Bilder sehen.</p>
     <form id="load-form">
-      <fieldset><legend>Film</legend>
+      <div class="field" role="radiogroup" aria-labelledby="l-film"><span class="field-name" id="l-film">Film</span>
         <div class="seg">
           <label><input type="radio" name="film" value="gold" checked><span>Goldton</span></label>
           <label><input type="radio" name="film" value="green"><span>Kühlgrün</span></label>
           <label><input type="radio" name="film" value="random"><span>Zufall</span></label>
         </div>
-      </fieldset>
-      <fieldset><legend>Bilder</legend>
+      </div>
+      <div class="field" role="radiogroup" aria-labelledby="l-size"><span class="field-name" id="l-size">Bilder</span>
         <div class="seg">
           <label><input type="radio" name="size" value="24" checked><span>24</span></label>
           <label><input type="radio" name="size" value="27"><span>27</span></label>
         </div>
-      </fieldset>
+      </div>
       <label class="check"><input type="checkbox" switch name="stamp" checked> Datum aufs Bild drucken</label>
       <button class="primary">Film einlegen</button>
     </form>
