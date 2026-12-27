@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import { develop, rotate, toBuffer } from './film.js';
 import * as sound from './sound.js';
+import { drawWorks, turnWorks, drawClock } from './works.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -20,9 +21,9 @@ function show(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== name;
   const blue = name === 'lab' || name === 'album';
   document.documentElement.classList.toggle('lab', blue);
-  document.querySelector('meta[name=theme-color]').content = blue ? '#2438c9' : '#ffc61a';
+  document.querySelector('meta[name=theme-color]').content = blue ? '#d61a64' : '#1fc0c6';
   scrollTo(0, 0);
-  if (name === 'camera') startCamera(); else stopCamera();
+  if (name === 'camera') { layoutWorks(); startCamera(); } else stopCamera();
   if (name !== 'album') closeAlbum();
 }
 const goCamera = () => { if (roll) { paintCamera(); show('camera'); } else show('load'); };
@@ -94,9 +95,19 @@ function paintCamera() {
   $('counter').querySelector('.num').textContent = left;
   $('counter').setAttribute('aria-label', `${left} Bilder übrig`);
   wound = roll.wound ? 1 : 0;
+  turn();
   hint();
 }
-const hint = () => $('hint').textContent = wound >= 1 ? 'Bereit' : 'Am Rad drehen, um den Film weiterzuspulen';
+// Zahnräder und Film stehen immer passend zu Bildzahl und Transportrad
+const turn = () => roll && turnWorks(Math.max(0, roll.count - 1 + wound));
+function layoutWorks() {
+  if (view !== 'camera' || !roll) return;
+  drawWorks($('works'), $('camera'), { film: $('film-gap'), side: document.querySelector('.side'), wheel: $('wheel'), shutter: document.querySelector('.shutter'), foot: $('cam-foot') }, roll.size);
+  turn();
+}
+const worksWatch = new ResizeObserver(layoutWorks);
+for (const e of [$('camera'), $('film-gap'), $('wheel')]) worksWatch.observe(e);
+const hint = () => $('hint').textContent = wound >= 1 ? 'Bereit' : 'Am Rad weiterdrehen';
 
 // Der Auslöser ist ein echter iOS-Schalter: Der Fingertipp selbst löst auf iOS 18+ das haptische Klicken aus.
 $('shutter').onchange = guard(shoot);
@@ -173,6 +184,7 @@ function wind(px) {
   wheel.style.setProperty('--x', wheelX + 'px');
   while (travel >= 14) { travel -= 14; sound.ratchet(); }
   wound = Math.min(1, wound + px / 300);
+  turn();
   if (wound >= 1) {
     roll.wound = true;
     db.saveRoll(roll).catch(console.error);
@@ -325,6 +337,7 @@ $('toss').onclick = guard(async () => {
 });
 
 /* ---------- Start ---------- */
+drawClock($('clock'));
 document.querySelectorAll('.to-lab').forEach(b => b.onclick = guard(goLab));
 document.querySelectorAll('.to-cam').forEach(b => b.onclick = goCamera);
 document.addEventListener('visibilitychange', () => { // iOS friert den Kamerastream im Hintergrund ein

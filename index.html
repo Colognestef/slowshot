@@ -5,7 +5,7 @@
 <title>Neun Uhr – Einwegkamera</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Eine Einwegkamera fürs iPhone. Die Bilder gibt es erst am nächsten Morgen um 9:00 Uhr.">
-<meta name="theme-color" content="#ffc61a">
+<meta name="theme-color" content="#1fc0c6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Neun Uhr">
@@ -19,11 +19,7 @@
 
 <!-- Film einlegen -->
 <main id="load" class="view sleeve" hidden>
-  <svg class="sun" viewBox="0 0 400 400" aria-hidden="true">
-    <circle cx="200" cy="200" r="200" fill="#ee4429"/>
-    <path d="M200 200V48M200 200H98" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
-    <circle cx="200" cy="200" r="19" fill="#fff"/>
-  </svg>
+  <svg class="sun" id="clock" viewBox="0 0 400 400" aria-hidden="true"></svg>
   <div class="load-body">
     <h1>Neun Uhr</h1>
     <p class="lead">Heute knipsen, morgen um neun die Bilder sehen.</p>
@@ -50,8 +46,9 @@
 </main>
 
 <!-- Kamera -->
-<main id="camera" class="view sleeve" hidden>
-  <header><h1>Neun Uhr</h1><button class="plain to-lab">Labor</button></header>
+<main id="camera" class="view" hidden>
+  <svg id="works" aria-hidden="true"></svg><div class="shell" aria-hidden="true"></div>
+  <header><h1>Neun Uhr</h1><button class="sticker to-lab">Labor</button></header>
   <div class="body-panel">
     <div class="finder"><video id="video" playsinline muted autoplay></video><i class="frame"></i></div>
     <div class="side">
@@ -61,11 +58,12 @@
     </div>
     <div id="cam-error" class="cam-error" hidden><p></p><button class="primary">Kamera erneut starten</button></div>
   </div>
+  <div class="film-gap" id="film-gap"></div>
   <div class="controls">
     <div class="shutter"><i></i><input type="checkbox" switch id="shutter" role="button" aria-label="Auslösen"></div>
     <div class="wind"><button id="wheel" aria-label="Film weiterdrehen"></button><p id="hint" aria-live="polite"></p></div>
   </div>
-  <button class="plain" id="handin">Film jetzt abgeben</button>
+  <footer id="cam-foot"><button class="sticker" id="handin">Film abgeben</button></footer>
 </main>
 
 <!-- Labor -->
