@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Neun Uhr – Einwegkamera</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Eine Einwegkamera fürs iPhone. Die Bilder gibt es erst am nächsten Morgen um 9:00 Uhr.">
+<meta name="theme-color" content="#ffc61a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Neun Uhr">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Film einlegen -->
+<main id="load" class="view sleeve" hidden>
+  <svg class="sun" viewBox="0 0 400 400" aria-hidden="true">
+    <circle cx="200" cy="200" r="200" fill="#ee4429"/>
+    <path d="M200 200V48M200 200H98" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+    <circle cx="200" cy="200" r="19" fill="#fff"/>
+  </svg>
+  <div class="load-body">
+    <h1>Neun Uhr</h1>
+    <p class="lead">Heute knipsen, morgen um neun die Bilder sehen.</p>
+    <form id="load-form">
+      <fieldset><legend>Film</legend>
+        <div class="seg">
+          <label><input type="radio" name="film" value="gold" checked><span>Goldton</span></label>
+          <label><input type="radio" name="film" value="green"><span>Kühlgrün</span></label>
+          <label><input type="radio" name="film" value="random"><span>Zufall</span></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Bilder</legend>
+        <div class="seg">
+          <label><input type="radio" name="size" value="24" checked><span>24</span></label>
+          <label><input type="radio" name="size" value="27"><span>27</span></label>
+        </div>
+      </fieldset>
+      <label class="check"><input type="checkbox" name="stamp" checked> Datum aufs Bild drucken</label>
+      <button class="primary">Film einlegen</button>
+    </form>
+    <button class="plain to-lab">Zum Labor</button>
+    <p id="install" class="note" hidden>Zuerst zum Home-Bildschirm hinzufügen (Teilen, dann „Zum Home-Bildschirm“). Sonst kann Safari deine Bilder nach einigen Tagen löschen.</p>
+  </div>
+</main>
+
+<!-- Kamera -->
+<main id="camera" class="view sleeve" hidden>
+  <header><h1>Neun Uhr</h1><button class="plain to-lab">Labor</button></header>
+  <div class="body-panel">
+    <div class="finder"><video id="video" playsinline muted autoplay></video><i class="frame"></i></div>
+    <div class="side">
+      <div class="flash-window" aria-hidden="true"></div>
+      <button id="flash" class="flash-btn" aria-pressed="false"><i class="lamp"></i><span>Blitz</span></button>
+      <div class="lcd" id="counter" role="status" aria-label="24 Bilder übrig"><span class="ghost">88</span><span class="num">24</span></div>
+    </div>
+    <div id="cam-error" class="cam-error" hidden><p></p><button class="primary">Kamera erneut starten</button></div>
+  </div>
+  <div class="controls">
+    <div class="shutter"><i></i><input type="checkbox" switch id="shutter" role="button" aria-label="Auslösen"></div>
+    <div class="wind"><button id="wheel" aria-label="Film weiterdrehen"></button><p id="hint" aria-live="polite"></p></div>
+  </div>
+  <button class="plain" id="handin">Film jetzt abgeben</button>
+</main>
+
+<!-- Labor -->
+<main id="lab" class="view blue" hidden>
+  <header><h1>Labor</h1><button class="plain to-cam">Kamera</button></header>
+  <div id="bags"></div>
+</main>
+
+<!-- Abzüge -->
+<main id="album" class="view blue" hidden>
+  <header><h1 id="album-title">Abzüge</h1><button class="plain to-lab">Labor</button></header>
+  <div id="prints"></div>
+  <div class="album-actions"><button class="primary" id="share-all">Alle sichern oder teilen</button><button class="plain" id="toss">Abzüge wegwerfen</button></div>
+</main>
+
+<dialog id="viewer" aria-label="Foto">
+  <div class="strip" id="strip"></div>
+  <div class="viewer-bar"><button id="v-close">Schließen</button><button id="v-rotate">Drehen</button><button id="v-share" class="strong">Teilen</button></div>
+</dialog>
+
+<dialog id="ask" class="ask"><h2></h2><p></p><div><button class="plain" value="no">Abbrechen</button><button class="primary" value="yes"></button></div></dialog>
+<div id="toast" role="alert" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
