@@ -17,7 +17,7 @@ ok('9 Uhr im Winter', revealTime('2026-12-31') === Date.UTC(2027, 0, 1, 8));
 ok('9 Uhr im Sommer', revealTime('2027-07-10') === Date.UTC(2027, 6, 11, 7));
 ok('9 Uhr nach Zeitumstellung', revealTime('2027-03-27') === Date.UTC(2027, 2, 28, 7) && revealTime('2027-10-30') === Date.UTC(2027, 9, 31, 8));
 
-const base = { name: 'Silvester <b>', film: 'gold', shell: 'pink', date: day(1) };
+const base = { name: 'Silvester <b>', film: 'gold', shell: 'olive', date: day(1) };
 let r = await call('POST', '/parties', { token: 'falsch', body: base }); ok('falsches Passwort', r.s === 401, r);
 r = await call('POST', '/parties', { token: PW, body: { ...base, date: '2020-01-01' } }); ok('Datum in der Vergangenheit', r.s === 400, r);
 r = await call('POST', '/parties', { token: PW, body: base }); ok('Party angelegt', r.s === 201 && r.d.name === 'Silvester b' && !r.d.hostHash, r);

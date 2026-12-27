@@ -2,19 +2,20 @@ import * as db from './db.js';
 import { develop, rotate, toBuffer } from './film.js';
 import * as sound from './sound.js';
 import * as party from './party.js';
-import { drawWorks, turnWorks, drawClock } from './works.js';
+import { drawLens } from './lens.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FAST = new URLSearchParams(location.search).has('schnell'); // zum Testen: Labor braucht 10 Sekunden
 const FILM = { gold: 'Goldton', green: 'Kühlgrün', bw: 'Schwarzweiß' };
-const SHELL = { turquoise: ['Türkis', '#1fc0c6'], pink: ['Pink', '#ff5f9e'], yellow: ['Gelb', '#ffc92b'], clear: ['Klar', '#d9e2e5'] };
-const shellOf = r => SHELL[r?.shell] ? r.shell : 'turquoise'; // ältere Filme haben noch keine Farbe
+const SHELL = { black: ['Schwarz', '#000000', '#ffffff'], silver: ['Silber', '#dfe0e1', '#0a0a0a'], olive: ['Oliv', '#30342a', '#f6f5ee'], burgundy: ['Bordeaux', '#2b0b12', '#fbf2f2'] };
+const shellOf = r => SHELL[r?.shell] ? r.shell : 'black'; // ältere Filme haben andere oder keine Gehäuse
 const chosenShell = () => $('load-form').elements.shell.value;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 let roll = null;      // eingelegter Film
 let stream = null, camRun = 0;
+let facing = 'environment'; // oder 'user' für die Frontkamera
 let busy = false, wound = 1, flashOn = false, flashReady = false;
 let album = null;     // { roll, items: [{ shot, url, file }] }
 
@@ -27,11 +28,11 @@ function show(name, colour) {
   const shell = colour ?? (name === 'camera' ? shellOf(roll) : chosenShell());
   document.documentElement.dataset.shell = shell;
   $('shell-name').textContent = SHELL[chosenShell()][0];
-  const blue = name === 'lab' || name === 'album';
-  document.documentElement.classList.toggle('lab', blue);
-  document.querySelector('meta[name=theme-color]').content = blue ? '#d61a64' : SHELL[shell][1];
+  const dark = name === 'lab' || name === 'album';
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : SHELL[shell][1];
   if (view !== was) scrollTo(0, 0);
-  if (name === 'camera') { layoutWorks(); startCamera(); } else stopCamera();
+  if (name === 'camera') startCamera(); else stopCamera();
   if (name !== 'album') closeAlbum();
 }
 const goCamera = () => { if (roll) { paintCamera(); show('camera'); } else show('load'); };
@@ -59,7 +60,7 @@ $('load-form').onsubmit = guard(async e => {
   e.preventDefault();
   sound.wake();
   const f = new FormData(e.target), film = f.get('film');
-  const next = { id: newId(), film: film === 'random' ? Object.keys(FILM)[Math.random() * 3 | 0] : film, shell: f.get('shell'), size: +f.get('size'), stamp: f.has('stamp'), count: 0, wound: true, status: 'active', createdAt: Date.now() };
+  const next = { id: newId(), surprise: film === 'random', film: film === 'random' ? Object.keys(FILM)[Math.random() * 3 | 0] : film, shell: f.get('shell'), size: +f.get('size'), stamp: f.has('stamp'), count: 0, wound: true, status: 'active', createdAt: Date.now() };
   await db.saveRoll(next);
   roll = next;
   navigator.storage?.persist?.().catch(() => {});
@@ -75,9 +76,10 @@ async function startCamera() {
   if (stream?.active) return;
   try {
     if (!navigator.mediaDevices) throw { name: 'Insecure' };
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
     if (run !== camRun || view !== 'camera') return s.getTracks().forEach(t => t.stop());
     stream = s;
+    showFacing(s.getVideoTracks()[0].getSettings().facingMode ?? facing);
     $('video').srcObject = s;
     await $('video').play();
   } catch (e) {
@@ -90,6 +92,20 @@ async function startCamera() {
     $('cam-error').hidden = false;
   }
 }
+function showFacing(now) {
+  const front = now === 'user';
+  facing = front ? 'user' : 'environment';
+  document.querySelector('.finder').classList.toggle('front', front);
+  $('flip-label').textContent = front ? 'Vorne' : 'Hinten';
+  $('flip').setAttribute('aria-label', `Kamera wechseln, aktuell ${front ? 'vorne' : 'hinten'}`);
+}
+$('flip').onclick = async () => { // geht vor jedem Bild; iOS erlaubt nur eine Kamera gleichzeitig, also erst aus, dann an
+  if (busy) return;
+  sound.wake();
+  showFacing(facing === 'user' ? 'environment' : 'user');
+  stopCamera();
+  await startCamera();
+};
 function stopCamera() {
   camRun++;
   stream?.getTracks().forEach(t => t.stop());
@@ -105,19 +121,25 @@ function paintCamera() {
   $('counter').querySelector('.num').textContent = left;
   $('counter').setAttribute('aria-label', `${left} Bilder übrig`);
   wound = roll.wound ? 1 : 0;
+  $('film-name').textContent = roll.party?.name ?? (roll.surprise ? 'Überraschungsfilm' : FILM[roll.film]);
   turn();
   hint();
 }
-// Zahnräder und Film stehen immer passend zu Bildzahl und Transportrad
-const turn = () => roll && turnWorks(Math.max(0, roll.count - 1 + wound));
-function layoutWorks() {
-  if (view !== 'camera' || !roll) return;
-  drawWorks($('works'), $('camera'), { film: $('film-gap'), side: document.querySelector('.side'), wheel: $('wheel'), shutter: document.querySelector('.shutter'), foot: $('cam-foot') }, roll.size);
-  turn();
+// Der Ring zeigt immer das aktuelle Bild; ein Bild weiter sind 160 Pixel Weg, genau wie der Finger
+const PITCH = 160;
+let engraved = 0;
+function turn() {
+  if (!roll) return;
+  if (engraved !== roll.size) {
+    engraved = roll.size;
+    $('scale').replaceChildren(...Array.from({ length: roll.size * 10 + 1 }, (_, i) => {
+      const e = el(i % 10 ? 'i' : 'b', '', i % 10 || i / 10 + 1 > roll.size ? null : i / 10 + 1);
+      e.style.left = i * PITCH / 10 + 'px'; return e;
+    }));
+  }
+  wheel.style.setProperty('--x', -Math.max(0, roll.count - 1 + wound) * PITCH + 'px');
 }
-const worksWatch = new ResizeObserver(layoutWorks);
-for (const e of [$('camera'), $('film-gap'), $('wheel'), $('hint'), document.querySelector('.side'), document.querySelector('.controls')]) worksWatch.observe(e);
-const hint = () => $('hint').textContent = wound >= 1 ? 'Bereit' : 'Am Rad weiterdrehen';
+const hint = () => $('hint').textContent = wound >= 1 ? 'Bereit' : 'Ring nach links ziehen, um weiterzuspulen';
 
 // Der Auslöser ist ein echter iOS-Schalter: Der Fingertipp selbst löst auf iOS 18+ das haptische Klicken aus.
 $('shutter').onchange = guard(shoot);
@@ -127,7 +149,7 @@ async function shoot() {
   sound.wake();
   if (busy || !roll) return;
   if (roll.party && Date.now() >= roll.readyAt) return handIn(); // die Party ist vorbei
-  if (wound < 1) { sound.locked(); $('hint').textContent = 'Erst am Rad drehen'; return; }
+  if (wound < 1) { sound.locked(); $('hint').textContent = 'Erst den Ring nach links ziehen'; return; }
   const v = $('video');
   if (!stream || v.readyState < 2) return toast('Die Kamera ist noch nicht bereit.');
   busy = true;
@@ -135,9 +157,10 @@ async function shoot() {
   let torch = false;
   try {
     if (flash) {
-      if (track.getCapabilities?.().torch) torch = await track.applyConstraints({ advanced: [{ torch: true }] }).then(() => true, () => false);
+      if (facing === 'user') { $('screen-flash').hidden = false; await wait(420); } // der Bildschirm ist der Blitz
+      else if (track.getCapabilities?.().torch) torch = await track.applyConstraints({ advanced: [{ torch: true }] }).then(() => true, () => false);
       if (torch) await wait(380); // Belichtung nachregeln lassen
-      document.querySelector('.flash-window').classList.add('fire');
+      document.querySelector('.finder').classList.add('fire');
     }
     sound.click();
     document.querySelector('.finder').classList.add('shut');
@@ -154,8 +177,9 @@ async function shoot() {
   } finally {
     if (torch) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
     await wait(110);
+    $('screen-flash').hidden = true;
     document.querySelector('.finder').classList.remove('shut');
-    document.querySelector('.flash-window').classList.remove('fire');
+    document.querySelector('.finder').classList.remove('fire');
     if (flash) chargeFlash();
     busy = false;
   }
@@ -176,9 +200,10 @@ function chargeFlash() {
   clearTimeout(flashTimer);
   flashReady = false;
   $('flash').classList.toggle('charging', flashOn);
+  $('flash-label').textContent = flashOn ? 'Blitz lädt' : 'Blitz aus';
   if (!flashOn) return;
   sound.charge();
-  flashTimer = setTimeout(() => { flashReady = true; $('flash').classList.remove('charging'); }, 1900);
+  flashTimer = setTimeout(() => { flashReady = true; $('flash').classList.remove('charging'); $('flash-label').textContent = 'Blitz an'; }, 1900);
 }
 $('flash').onclick = () => {
   sound.wake();
@@ -187,15 +212,14 @@ $('flash').onclick = () => {
   chargeFlash();
 };
 
-/* Transportrad: ziehen, bis es einrastet */
+/* Ring: ziehen, bis er einrastet */
 const wheel = $('wheel');
-let lastX = null, travel = 0, moved = 0, wheelX = 0;
+let lastX = null, travel = 0, moved = 0;
 function wind(px) {
   if (wound >= 1 || !roll || px <= 0) return;
-  wheelX += px; travel += px;
-  wheel.style.setProperty('--x', wheelX + 'px');
+  travel += px;
   while (travel >= 14) { travel -= 14; sound.ratchet(); }
-  wound = Math.min(1, wound + px / 300);
+  wound = Math.min(1, wound + px / PITCH);
   turn();
   if (wound >= 1) {
     roll.wound = true;
@@ -205,11 +229,11 @@ function wind(px) {
   }
 }
 wheel.onpointerdown = e => { sound.wake(); lastX = e.clientX; moved = 0; wheel.setPointerCapture(e.pointerId); };
-wheel.onpointermove = e => { if (lastX === null) return; const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx); wind(dx); };
+wheel.onpointermove = e => { if (lastX === null) return; const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx); wind(-dx); };
 wheel.onpointerup = wheel.onpointercancel = () => lastX = null;
 wheel.onclick = async e => { // Antippen dreht ein Stück, Tastatur und VoiceOver ganz
   if (e.detail && moved > 6) return;
-  for (let i = e.detail ? 8 : 24; i--;) { wind(14); await wait(16); }
+  for (let i = e.detail ? 6 : 24; i--;) { wind(8); await wait(16); }
 };
 
 /* ---------- Abgabe ---------- */
@@ -252,8 +276,7 @@ async function paintLab() {
   tickLab();
 }
 function bag(r) {
-  const a = el('article', 'bag'); a.dataset.shell = shellOf(r);
-  const flap = el('div', 'flap'), box = el('div', 'bag-in');
+  const a = el('article', 'bag'), flap = el('div', 'flap'), box = el('div', 'bag-in');
   flap.append(el('b', '', r.party?.name ?? FILM[r.film]), el('span', '', r.status === 'host' ? 'Gastgeber' : photos(r.count)));
   a.append(flap, box);
   const action = (title, label, run) => { const b = el('button', 'primary', label); b.onclick = run; box.append(el('h2', '', title), b); return a; };
@@ -283,7 +306,10 @@ function tickLab() {
   for (const c of document.querySelectorAll('.count')) {
     const s = Math.ceil((c.dataset.at - Date.now()) / 1000);
     if (s <= 0) due = true;
-    else c.textContent = [s / 3600, s / 60 % 60, s % 60].map(n => String(n | 0).padStart(2, '0')).join(':');
+    else { // feste Breite je Ziffer, damit nichts springt
+      const text = [s / 3600, s / 60 % 60, s % 60].map(n => String(n | 0).padStart(2, '0')).join(':');
+      if (c.textContent !== text) c.replaceChildren(...[...text].map(z => el('span', z === ':' ? 'colon' : '', z)));
+    }
   }
   return due;
 }
@@ -447,7 +473,7 @@ $('toss').onclick = guard(async () => {
 });
 
 /* ---------- Start ---------- */
-drawClock($('clock'));
+drawLens($('lens'));
 document.querySelectorAll('.to-lab').forEach(b => b.onclick = guard(goLab));
 document.querySelectorAll('.to-load').forEach(b => b.onclick = guard(home));
 document.querySelectorAll('.to-cam').forEach(b => b.onclick = goCamera);
@@ -463,7 +489,7 @@ function home() { if (roll) goCamera(); else return goLab(); }
 try {
   await party.init({
     show, toast, ask, share, goLab, goCamera, home, photos, fast: FAST,
-    shellColour: s => SHELL[s][1],
+    shellColour: s => SHELL[s].slice(1),
     useRoll: (r, onlyIf) => { if (!onlyIf || roll?.id === onlyIf) roll = r; },
     progress: () => { if (view === 'lab') paintLab().catch(console.error); },
     openShared: g => { setAlbum(g, g.name); if (nearEnd()) loadMore().catch(console.error); }

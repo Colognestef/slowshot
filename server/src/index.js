@@ -3,7 +3,7 @@ import { revealTime } from './time.js';
 
 const DAY = 86400000;
 export const LIMITS = { photos: 24, guests: 100, keepDays: 30, full: 2_000_000, thumb: 150_000, page: 24 };
-const FILMS = ['gold', 'green', 'bw'], SHELLS = ['turquoise', 'pink', 'yellow', 'clear'];
+const FILMS = ['gold', 'green', 'bw'], SHELLS = ['black', 'silver', 'olive', 'burgundy'];
 
 class Fail extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });

@@ -67,7 +67,7 @@ let joining;
 function paintJoin(info) {
   joining = info;
   $('join-name').textContent = info.name;
-  $('join-lead').textContent = `Du hast ${info.size} Bilder. Alle Gäste knipsen auf denselben Film, und am ${long(info.readyAt)} um ${time(info.readyAt)} seht ihr gemeinsam, was drauf ist.`;
+  $('join-lead').textContent = `Du hast ${info.size} Bilder. Alle Gäste fotografieren auf denselben Film, und am ${long(info.readyAt)} um ${time(info.readyAt)} seht ihr gemeinsam, was drauf ist.`;
   $('join-consent').textContent = `Meine Bilder und mein Name dürfen bis zum ${new Date(info.deleteAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })} auf einem Server in der EU liegen. Sehen kann sie dann jeder, der den Partylink hat.`;
 }
 
@@ -94,7 +94,7 @@ async function refreshHost() {
     $('host-count').textContent = `${i.guests === 1 ? '1 Gast' : i.guests + ' Gäste'}, ${ui.photos(i.photos)}`;
     $('host-close').textContent = i.closed ? 'Party wieder öffnen' : 'Party schließen';
     $('host-close').dataset.closed = i.closed;
-    $('host-join').textContent = i.now >= i.readyAt ? 'Galerie ansehen' : 'Selbst mitknipsen';
+    $('host-join').textContent = i.now >= i.readyAt ? 'Galerie ansehen' : 'Selbst mitfotografieren';
   } catch (e) {
     if (e.code === 'no_party') { await db.deleteRoll(r.id); ui.toast(TEXT.no_party); return ui.goLab(); }
     throw e;
@@ -110,24 +110,25 @@ const modules = async text => {
 async function drawQr(canvas, text, size = 1000) {
   const { n, dark } = await modules(text), px = Math.floor(size / (n + 8)), x = canvas.getContext('2d');
   canvas.width = canvas.height = px * (n + 8); // vier Module Rand, sonst erkennen Kameras den Code schlecht
-  x.fillStyle = '#fff'; x.fillRect(0, 0, canvas.width, canvas.height); x.fillStyle = '#07272d';
+  x.fillStyle = '#fff'; x.fillRect(0, 0, canvas.width, canvas.height); x.fillStyle = '#000';
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (dark(i, j)) x.fillRect((j + 4) * px, (i + 4) * px, px, px);
 }
 let poster;
 async function makePoster(r) {
-  await Promise.all(['100px Racing', '600 50px Familjen'].map(f => document.fonts.load(f))).catch(() => { });
+  await Promise.all(['500 100px Barlow', '400 50px Barlow', '600 50px Barlow'].map(f => document.fonts.load(f))).catch(() => { });
   const c = document.createElement('canvas'), qr = document.createElement('canvas'), W = 1240, H = 1754;
   await drawQr(qr, linkTo(r.party.id), 940);
   c.width = W; c.height = H;
   const x = c.getContext('2d');
-  x.fillStyle = ui.shellColour(r.shell); x.fillRect(0, 0, W, H);
-  x.fillStyle = '#07272d'; x.textAlign = 'center';
-  let s = 150; do x.font = `${s -= 6}px Racing, sans-serif`; while (x.measureText(r.party.name).width > W - 140 && s > 40);
+  const [ground, ink] = ui.shellColour(r.shell);
+  x.fillStyle = ground; x.fillRect(0, 0, W, H);
+  x.fillStyle = ink; x.textAlign = 'center';
+  let s = 150; do x.font = `500 ${s -= 6}px Barlow, sans-serif`; while (x.measureText(r.party.name).width > W - 140 && s > 40);
   x.fillText(r.party.name, W / 2, 250);
-  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(130, 340, 980, 980, 40); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(130, 340, 980, 980, 10); x.fill();
   x.drawImage(qr, 150, 360, 940, 940);
-  x.fillStyle = '#07272d'; x.font = '700 62px Familjen, sans-serif'; x.fillText('Scannen und losknipsen', W / 2, 1440);
-  x.font = '500 44px Familjen, sans-serif'; x.fillText('24 Bilder für jeden, ganz ohne App', W / 2, 1515);
+  x.fillStyle = ink; x.font = '600 62px Barlow, sans-serif'; x.fillText('Scannen und mitfotografieren', W / 2, 1440);
+  x.font = '400 44px Barlow, sans-serif'; x.fillText('24 Bilder für jeden, ganz ohne App', W / 2, 1515);
   x.fillText('Heute fotografiert, morgen um 9 Uhr entwickelt', W / 2, 1610);
   const b = await new Promise(ok => c.toBlob(ok, 'image/png'));
   return new File([b], 'slowshot-einladung.png', { type: 'image/png' });
