@@ -28,7 +28,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .sun{--d:min(100vw,52dvh);position:absolute;z-index:-1;width:var(--d);height:var(--d);right:-12%;top:calc(var(--p) + 42px - var(--d))}
 .load-body{--p:38dvh;position:relative;z-index:0;width:100%;max-width:440px;margin:0 auto;padding-top:var(--p)}
 #load h1{font-size:clamp(64px,20vw,92px);line-height:.9;margin-left:-3px}
-.lead{font-size:20px;line-height:1.3;margin:8px 0 20px;max-width:18em}
+.lead{text-wrap:balance;font-size:20px;line-height:1.3;margin:8px 0 20px;max-width:18em}
 form{display:grid;gap:14px}
 .field{display:flex;align-items:center;gap:12px}
 .field-name{flex:0 0 56px;font-weight:700}

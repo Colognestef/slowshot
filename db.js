@@ -1,4 +1,5 @@
 // Kleiner IndexedDB-Wrapper. Bilder liegen als ArrayBuffer vor, das ist in Safari robuster als Blobs.
+// Der Datenbankname stammt vom alten App-Namen und muss so bleiben, sonst sind vorhandene Filme weg.
 let db;
 const open = () => db ??= new Promise((ok, no) => {
   const r = indexedDB.open('neun-uhr', 1);

@@ -106,7 +106,7 @@ function layoutWorks() {
   turn();
 }
 const worksWatch = new ResizeObserver(layoutWorks);
-for (const e of [$('camera'), $('film-gap'), $('wheel')]) worksWatch.observe(e);
+for (const e of [$('camera'), $('film-gap'), $('wheel'), $('hint'), document.querySelector('.side'), document.querySelector('.controls')]) worksWatch.observe(e);
 const hint = () => $('hint').textContent = wound >= 1 ? 'Bereit' : 'Am Rad weiterdrehen';
 
 // Der Auslöser ist ein echter iOS-Schalter: Der Fingertipp selbst löst auf iOS 18+ das haptische Klicken aus.
@@ -281,7 +281,7 @@ async function developRoll(r, box, button) {
 }
 
 /* ---------- Abzüge ---------- */
-const makeFile = s => new File([s.print], `neun-uhr-${new Date(s.takenAt).toLocaleDateString('sv')}-${String(s.n).padStart(2, '0')}.jpg`, { type: 'image/jpeg' });
+const makeFile = s => new File([s.print], `slowshot-${new Date(s.takenAt).toLocaleDateString('sv')}-${String(s.n).padStart(2, '0')}.jpg`, { type: 'image/jpeg' });
 const item = shot => { const file = makeFile(shot); return { shot, file, url: URL.createObjectURL(file) }; };
 async function openAlbum(r) {
   const items = (await db.shotsOf(r.id)).map(item);

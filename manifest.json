@@ -1,5 +1,5 @@
 {
-  "name": "Neun Uhr – Einwegkamera", "short_name": "Neun Uhr", "lang": "de",
+  "name": "Slowshot – Einwegkamera", "short_name": "Slowshot", "lang": "de",
   "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#1fc0c6", "theme_color": "#1fc0c6",
   "icons": [

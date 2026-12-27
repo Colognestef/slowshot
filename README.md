@@ -1,4 +1,4 @@
-# Neun Uhr – Einwegkamera als Web-App
+# Slowshot – Einwegkamera als Web-App
 
 Kein Build, keine Abhängigkeiten: den Ordner auf einen beliebigen https-Host legen, fertig.
 
