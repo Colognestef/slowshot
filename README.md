@@ -4,7 +4,7 @@ Kein Build, keine Abhängigkeiten: den Ordner auf einen beliebigen https-Host le
 
 - Lokal am Rechner: `npx serve .` (Kamera geht nur über `localhost` oder https)
 - Schnelltest: `?schnell` an die Adresse hängen, dann braucht das Labor nur 10 Sekunden
-- `app.js` Ablauf und Oberfläche, `film.js` Filmlook, `db.js` Speicher, `lens.js` Objektiv auf dem Startscreen, `sound.js` Geräusche, `sw.js` Offline-Betrieb
+- `app.js` Ablauf und Oberfläche, `film.js` Filmlook, `db.js` Speicher, `camera.js` und `lens.js` Kamera auf dem Startscreen, `sound.js` Geräusche, `sw.js` Offline-Betrieb
 
 Der Party-Modus braucht den Server in `server/` (Anleitung dort). Ohne Adresse in `config.js` bleibt er ausgeblendet. QR-Codes: `qr.js` von Kazuhiko Arase, MIT-Lizenz.
 

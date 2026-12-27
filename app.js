@@ -2,9 +2,10 @@ import * as db from './db.js';
 import { develop, rotate, toBuffer } from './film.js';
 import * as sound from './sound.js';
 import * as party from './party.js';
-import { drawLens } from './lens.js';
+import { drawCamera } from './camera.js';
 
 const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FAST = new URLSearchParams(location.search).has('schnell'); // zum Testen: Labor braucht 10 Sekunden
 const FILM = { gold: 'Goldton', green: 'Kühlgrün', bw: 'Schwarzweiß' };
@@ -27,7 +28,7 @@ function show(name, colour) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== name;
   const shell = colour ?? (name === 'camera' ? shellOf(roll) : chosenShell());
   document.documentElement.dataset.shell = shell;
-  $('shell-name').textContent = SHELL[chosenShell()][0];
+  paintLoad();
   const dark = name === 'lab' || name === 'album';
   document.documentElement.classList.toggle('dark', dark);
   document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : SHELL[shell][1];
@@ -67,6 +68,40 @@ $('load-form').onsubmit = guard(async e => {
   goCamera();
 });
 
+const BOX = { gold: ['Goldton', 'Warm, wie im letzten Abendlicht'], green: ['Kühlgrün', 'Klar und kühl, sanfte Schatten'], bw: ['Schwarzweiß', 'Tiefe Schwärzen, kräftiger Kontrast'], random: ['Zufall', 'Welcher es war, siehst du im Labor'] };
+function box(film, size) {
+  const b = el('i', 'box'); b.dataset.film = film;
+  b.append(el('b', '', BOX[film][0]), el('span', '', BOX[film][1]), el('em', '', size));
+  return b;
+}
+function paintLoad() {
+  const f = $('load-form').elements, film = f.film.value;
+  $('chosen-box').replaceChildren(box(film, f.size.value));
+  $('chosen-film').textContent = BOX[film][0];
+  $('chosen-more').textContent = `${f.size.value} Bilder, ${f.stamp.checked ? 'mit' : 'ohne'} Datum`;
+  $('shell-name').textContent = SHELL[f.shell.value][0];
+  for (const n of $('rail').querySelectorAll('em')) n.textContent = f.size.value;
+}
+$('rail').append(...Object.keys(BOX).map((film, i) => {
+  const l = el('label'), r = el('input');
+  Object.assign(r, { type: 'radio', name: 'film', value: film, checked: !i }); r.setAttribute('aria-label', `${BOX[film][0]}: ${BOX[film][1]}`);
+  l.append(r, box(film, 24)); return l;
+}));
+const centre = (l, smooth) => $('rail').scrollTo({ left: l.offsetLeft - ($('rail').clientWidth - l.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' });
+$('choose').onclick = () => { $('sheet').showModal(); centre($('rail').querySelector(':checked').parentNode); };
+$('sheet-done').onclick = () => $('sheet').close();
+$('sheet').onclick = e => { if (e.target === $('sheet') && e.clientY < $('sheet').getBoundingClientRect().top) $('sheet').close(); }; // daneben getippt
+let railTimer;
+$('rail').onscroll = () => { // die Schachtel in der Mitte ist gewählt
+  clearTimeout(railTimer);
+  railTimer = setTimeout(() => {
+    if (!$('sheet').open) return;
+    const mid = $('rail').scrollLeft + $('rail').clientWidth / 2, off = l => Math.abs(l.offsetLeft + l.offsetWidth / 2 - mid);
+    const l = [...$('rail').children].reduce((a, b) => off(b) < off(a) ? b : a);
+    l.firstChild.checked = true; paintLoad();
+  }, 110);
+};
+$('load-form').onchange = e => { if (e.target.name === 'film') centre(e.target.parentNode, true); paintLoad(); };
 for (const r of $('load-form').elements.shell) r.onchange = () => show('load'); // Farbe sofort zeigen
 
 /* ---------- Kamera ---------- */
@@ -255,7 +290,6 @@ $('handin').onclick = guard(async () => {
 });
 
 /* ---------- Labor ---------- */
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const day = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 const photos = n => n === 1 ? '1 Bild' : n + ' Bilder';
 let labRolls = [];
@@ -513,7 +547,7 @@ $('toss').onclick = guard(async () => {
 });
 
 /* ---------- Start ---------- */
-drawLens($('lens'));
+drawCamera($('body'));
 document.querySelectorAll('.to-lab').forEach(b => b.onclick = guard(goLab));
 document.querySelectorAll('.to-load').forEach(b => b.onclick = guard(home));
 document.querySelectorAll('.to-cam').forEach(b => b.onclick = goCamera);

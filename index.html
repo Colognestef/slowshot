@@ -17,21 +17,16 @@
 </head>
 <body>
 
-<!-- Film einlegen -->
+<!-- Startscreen: Film einlegen -->
 <main id="load" class="view" hidden>
-  <div class="load-body">
-    <svg class="lens" id="lens" viewBox="0 0 500 500" aria-hidden="true"></svg>
-    <h1>Slowshot</h1>
-    <p class="lead">Heute fotografiert, morgen um 9&nbsp;Uhr entwickelt</p>
-    <form id="load-form">
-      <div class="field" role="radiogroup" aria-labelledby="l-film"><span class="field-name" id="l-film">Film</span>
-        <div class="seg">
-          <label><input type="radio" name="film" value="gold" checked><span>Goldton</span></label>
-          <label><input type="radio" name="film" value="green"><span>Kühlgrün</span></label>
-          <label><input type="radio" name="film" value="bw"><span>Schwarzweiß</span></label>
-          <label><input type="radio" name="film" value="random"><span>Zufall</span></label>
-        </div>
-      </div>
+  <header><div><h1>Slowshot</h1><p class="lead">Heute fotografiert, morgen um 9&nbsp;Uhr entwickelt</p></div><nav><button class="plain" id="party-start" hidden>Party</button><button class="plain to-lab">Labor</button></nav></header>
+  <svg id="body" aria-hidden="true"></svg>
+  <form id="load-form">
+    <button type="button" id="choose" aria-haspopup="dialog"><span id="chosen-box"></span><span class="chosen"><b id="chosen-film"></b><span id="chosen-more"></span></span><span class="change">Ändern</span></button>
+    <button class="primary">Film einlegen</button>
+    <dialog id="sheet" aria-label="Film und Kamera wählen">
+      <header><h2>Film und Kamera</h2><button type="button" class="plain" id="sheet-done">Fertig</button></header>
+      <div id="rail" role="radiogroup" aria-label="Film"></div>
       <div class="field row" role="radiogroup" aria-labelledby="l-size"><span class="field-name" id="l-size">Bilder</span>
         <div class="seg short">
           <label><input type="radio" name="size" value="24" checked><span>24</span></label>
@@ -47,11 +42,9 @@
         </div>
       </div>
       <label class="field row"><span class="field-name">Datum aufs Bild drucken</span><input type="checkbox" switch name="stamp" checked></label>
-      <button class="primary">Film einlegen</button>
-    </form>
-    <div class="links"><button class="plain to-lab">Labor</button><button class="plain" id="party-start" hidden>Party starten</button></div>
-    <p id="install" class="note" hidden>Zuerst zum Home-Bildschirm hinzufügen (Teilen, dann „Zum Home-Bildschirm“). Sonst kann Safari deine Bilder nach einigen Tagen löschen.</p>
-  </div>
+    </dialog>
+  </form>
+  <p id="install" class="note" hidden>Zuerst zum Home-Bildschirm hinzufügen (Teilen, dann „Zum Home-Bildschirm“). Sonst kann Safari deine Bilder nach einigen Tagen löschen.</p>
 </main>
 
 <!-- Kamera -->
