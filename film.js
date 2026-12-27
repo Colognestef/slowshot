@@ -142,3 +142,19 @@ export async function rotate(buffer) {
   x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(img, 0, 0);
   return toBuffer(c, .94);
 }
+
+// Für die Party: großes Bild unter 1,6 MB und ein kleines Vorschaubild
+export async function forUpload(buffer) {
+  const img = new Image(), url = URL.createObjectURL(new Blob([buffer], { type: 'image/jpeg' }));
+  img.src = url;
+  try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const at = (long, q) => {
+    const k = Math.min(1, long / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+    return toBuffer(c, q);
+  };
+  let full;
+  for (const q of [.84, .74, .6, .45]) { full = await at(1600, q); if (full.byteLength < 1_600_000) break; }
+  return { full, thumb: await at(420, .68) };
+}

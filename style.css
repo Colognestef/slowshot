@@ -26,6 +26,7 @@ p{margin:0}
 .view{min-height:100dvh;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 20px);position:relative;overflow:clip}
 .sleeve{background:var(--shell)}
 .blue{background:var(--lab);color:#fff}
+header button{flex:none}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .primary{min-height:54px;padding:0 24px;border:0;border-radius:27px;background:var(--ink);color:#fff;font-weight:700;font-size:18px}
 .primary:active{transform:scale(.98)}
@@ -58,8 +59,24 @@ form{display:grid;gap:14px}
 .check{display:flex;align-items:center;gap:12px;min-height:44px}
 .check input{width:24px;height:24px;accent-color:var(--ink);margin:0}
 @supports (-webkit-touch-callout:none){.check input{width:auto;height:auto;accent-color:var(--btn)}} /* iOS: nativer Schalter */
-.load-body>.plain{display:block;margin:6px auto 0}
+.links{display:flex;justify-content:center;gap:28px;margin-top:6px}
 .note{font-size:15px;margin-top:8px}
+
+/* Party */
+.page{display:flex;flex-direction:column;gap:18px;max-width:480px;margin:auto}
+.page h1{font-size:clamp(38px,12vw,56px);overflow-wrap:anywhere}
+.page header{align-items:flex-start}
+.page .lead{margin:0;max-width:none;text-wrap:pretty}
+.text{display:grid;gap:5px;font-weight:700}
+.text input{width:100%;min-height:50px;padding:0 14px;border:0;border-radius:12px;background:#fff;color:var(--ink);font-weight:500;font-size:18px;-webkit-appearance:none;appearance:none;text-align:left}
+.text input::placeholder{color:#5d7378}
+.consent{align-items:flex-start;font-size:16px;line-height:1.35}
+.consent input{flex:none;width:28px;height:28px}
+#host-qr{width:min(100%,300px);aspect-ratio:1;align-self:center;border-radius:20px;background:#fff}
+#host-count:empty{display:none}
+.stack{display:grid;gap:12px}
+.stack .sticker{min-height:50px;border-radius:25px}
+#wait{display:grid;place-content:center}
 
 /* Kamera: hinten das Innenleben, darüber die Kunststoffschale, obenauf die Bedienelemente */
 #camera{display:flex;flex-direction:column;gap:14px;max-width:520px;margin:auto;height:100dvh;min-height:560px;background:var(--back)}
@@ -123,6 +140,13 @@ form{display:grid;gap:14px}
 @media(min-width:700px){#prints{columns:4}}
 #prints button{display:block;width:100%;break-inside:avoid;margin:0 0 14px;padding:7px;border:0;border-radius:2px;background:#fff;box-shadow:0 4px 0 var(--deep)}
 #prints img{display:block;width:100%;height:auto}
+#album-note{padding-top:8px;font-weight:600}#album-note:empty,#v-by:empty{display:none}
+#prints.grid{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,150px),1fr));gap:12px}
+#prints.grid button{margin:0;padding:5px}
+#prints.grid img{aspect-ratio:3/4;object-fit:cover}
+#v-by{text-align:center;font-weight:600}
+.bag a.plain{display:grid;place-items:center;color:inherit}
+#bags>.plain{justify-self:center}
 .album-actions{display:grid;justify-items:center;gap:8px}
 #album header h1{font-size:36px}
 

@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import { develop, rotate, toBuffer } from './film.js';
 import * as sound from './sound.js';
+import * as party from './party.js';
 import { drawWorks, turnWorks, drawClock } from './works.js';
 
 const $ = id => document.getElementById(id);
@@ -19,11 +20,11 @@ let album = null;     // { roll, items: [{ shot, url, file }] }
 
 /* ---------- Ansichten ---------- */
 let view;
-function show(name) {
+function show(name, colour) {
   const was = view;
   view = name;
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== name;
-  const shell = name === 'camera' ? shellOf(roll) : chosenShell();
+  const shell = colour ?? (name === 'camera' ? shellOf(roll) : chosenShell());
   document.documentElement.dataset.shell = shell;
   $('shell-name').textContent = SHELL[chosenShell()][0];
   const blue = name === 'lab' || name === 'album';
@@ -125,6 +126,7 @@ $('shutter').onkeydown = e => { if (e.key === 'Enter') e.target.click(); };
 async function shoot() {
   sound.wake();
   if (busy || !roll) return;
+  if (roll.party && Date.now() >= roll.readyAt) return handIn(); // die Party ist vorbei
   if (wound < 1) { sound.locked(); $('hint').textContent = 'Erst am Rad drehen'; return; }
   const v = $('video');
   if (!stream || v.readyState < 2) return toast('Die Kamera ist noch nicht bereit.');
@@ -141,10 +143,11 @@ async function shoot() {
     document.querySelector('.finder').classList.add('shut');
     const c = grab(v);
     const raw = await toBuffer(c, .92);
-    const next = { ...roll, count: roll.count + 1, wound: false };
+    const next = { ...roll, count: roll.count + 1, wound: false, usedAt: Date.now() };
     await db.saveBoth(next, { id: newId(), rollId: roll.id, n: next.count, takenAt: Date.now(), flash, seed: Math.random() * 2 ** 31 | 0, raw });
     roll = next;
     paintCamera();
+    if (roll.party) party.kick(4000); // sonst schon früher, sobald das Rad einrastet
   } catch (e) {
     console.error(e);
     toast(e?.name === 'QuotaExceededError' ? 'Der Speicher ist voll. Sichere alte Abzüge und wirf sie im Labor weg.' : 'Das Bild wurde nicht gespeichert. Drück noch einmal ab.');
@@ -198,6 +201,7 @@ function wind(px) {
     roll.wound = true;
     db.saveRoll(roll).catch(console.error);
     sound.locked(); hint();
+    if (roll.party) party.kick(300);
   }
 }
 wheel.onpointerdown = e => { sound.wake(); lastX = e.clientX; moved = 0; wheel.setPointerCapture(e.pointerId); };
@@ -215,7 +219,7 @@ export function readyTime(now = new Date()) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() < 5 ? 0 : 1), 9).getTime();
 }
 async function handIn() {
-  await db.saveRoll({ ...roll, status: 'lab', droppedAt: Date.now(), readyAt: readyTime() });
+  await db.saveRoll({ ...roll, status: 'lab', droppedAt: Date.now(), readyAt: roll.party ? roll.readyAt : readyTime() });
   roll = null;
   await goLab();
 }
@@ -232,26 +236,41 @@ const day = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month
 const photos = n => n === 1 ? '1 Bild' : n + ' Bilder';
 let labRolls = [];
 async function paintLab() {
-  labRolls = (await db.allRolls()).filter(r => r.status !== 'active').sort((a, b) => b.droppedAt - a.droppedAt);
+  const stamp = r => r.droppedAt ?? r.createdAt;
+  labRolls = (await db.allRolls()).filter(r => r.id !== roll?.id).sort((a, b) => (b.status === 'active') - (a.status === 'active') || stamp(b) - stamp(a));
   $('bags').replaceChildren(...labRolls.map(bag));
   if (!labRolls.length) {
     const box = el('div', 'empty'), b = el('button', 'primary', 'Zur Kamera');
     b.onclick = goCamera; box.append(el('p', '', 'Noch kein Film im Labor. Knips einen voll oder gib ihn früher ab.'), b);
     $('bags').append(box);
   }
+  if (roll?.party && !labRolls.some(r => r.status === 'active')) { // während der Party trotzdem einen eigenen Film beginnen
+    const b = el('button', 'plain', 'Eigenen Film einlegen');
+    b.onclick = () => { roll = null; show('load'); }; $('bags').append(b);
+  }
+  if (party.enabled) { const b = el('button', 'plain', 'Party starten'); b.onclick = () => party.startParty(); $('bags').append(b); }
   tickLab();
 }
 function bag(r) {
   const a = el('article', 'bag'); a.dataset.shell = shellOf(r);
   const flap = el('div', 'flap'), box = el('div', 'bag-in');
-  flap.append(el('b', '', FILM[r.film]), el('span', '', photos(r.count)));
+  flap.append(el('b', '', r.party?.name ?? FILM[r.film]), el('span', '', r.status === 'host' ? 'Gastgeber' : photos(r.count)));
   a.append(flap, box);
+  const action = (title, label, run) => { const b = el('button', 'primary', label); b.onclick = run; box.append(el('h2', '', title), b); return a; };
+  if (r.status === 'host') return action(`Deine Party vom ${day(r.createdAt)}`, 'Party verwalten', () => party.manage(r));
+  if (r.party && Date.now() >= r.readyAt) return action('Die Bilder sind da', 'Galerie ansehen', guard(() => party.openGallery(r.party.id)));
+  if (r.status === 'active') return action(`Noch ${photos(r.size - r.count)} auf dem Film`, 'Weiterknipsen', () => { roll = r; goCamera(); });
   if (r.status !== 'done' && Date.now() < r.readyAt) {
     const same = new Date(r.readyAt).toDateString(), today = new Date(), tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     const when = same === today.toDateString() ? 'heute' : same === tomorrow.toDateString() ? 'morgen' : 'am ' + day(r.readyAt);
     const time = new Date(r.readyAt).toLocaleTimeString('de-DE', { hour: 'numeric', minute: '2-digit' });
     const c = el('div', 'count'); c.dataset.at = r.readyAt; c.setAttribute('role', 'timer');
     box.append(el('h2', '', `Abholbereit ${when} um ${time} Uhr`), c, el('p', '', `Abgegeben am ${day(r.droppedAt)}`));
+    if (r.party) {
+      const p = box.lastChild;
+      party.waiting(r).then(n => p.textContent = n ? `${r.count - n} von ${r.count} hochgeladen. Lass die Seite noch kurz offen.` : 'Alle Bilder sind hochgeladen. Du kannst die Seite schließen.').catch(console.error);
+      box.append(party.calendarLink(r));
+    }
   } else {
     const b = el('button', 'primary', r.status === 'done' ? 'Abzüge ansehen' : 'Fototasche öffnen');
     b.onclick = guard(async () => { b.disabled = true; try { if (r.status !== 'done') await developRoll(r, box, b); await openAlbum(r); } finally { b.disabled = false; } });
@@ -292,33 +311,114 @@ async function developRoll(r, box, button) {
 
 /* ---------- Abzüge ---------- */
 const makeFile = s => new File([s.print], `slowshot-${new Date(s.takenAt).toLocaleDateString('sv')}-${String(s.n).padStart(2, '0')}.jpg`, { type: 'image/jpeg' });
-const item = shot => { const file = makeFile(shot); return { shot, file, url: URL.createObjectURL(file) }; };
+const item = shot => {
+  const file = makeFile(shot);
+  return { shot, file, url: URL.createObjectURL(file), alt: `Bild ${shot.n}, aufgenommen ${new Date(shot.takenAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` };
+};
+const drop = it => { URL.revokeObjectURL(it.url); it.release?.(); };
 async function openAlbum(r) {
   const items = (await db.shotsOf(r.id)).map(item);
-  if (view !== 'lab') return items.forEach(i => URL.revokeObjectURL(i.url));
-  album = { roll: r, items };
-  $('album-title').textContent = day(r.createdAt);
+  if (view !== 'lab') return items.forEach(drop);
+  setAlbum({ roll: r, items }, day(r.createdAt));
+}
+function setAlbum(next, title, colour) {
+  closeAlbum();
+  album = next;
+  const shared = !!album.more;
+  $('album-title').textContent = title;
+  $('prints').classList.toggle('grid', shared);
+  $('v-rotate').hidden = shared;
+  $('toss').hidden = shared;
+  $('share-all').hidden = shared && !album.items.length;
+  $('share-all').textContent = shared ? 'Bilder in 20er-Paketen sichern' : 'Alle sichern oder teilen';
+  $('album-note').textContent = !shared ? '' : album.items.length ? `${photos(album.total)} von allen Gästen` : 'Auf diesem Film ist kein Bild.';
   paintPrints();
-  show('album');
+  show('album', colour);
 }
 function closeAlbum() {
-  album?.items.forEach(i => URL.revokeObjectURL(i.url));
+  album?.items.forEach(drop);
   album = null; $('prints').replaceChildren(); $('strip').replaceChildren();
 }
-const image = (it) => { const i = el('img'); i.src = it.url; i.alt = `Bild ${it.shot.n}, aufgenommen ${new Date(it.shot.takenAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}`; return i; };
-function paintPrints() {
-  $('prints').replaceChildren(...album.items.map((it, i) => { const b = el('button'); b.append(image(it)); b.onclick = () => openViewer(i); return b; }));
+const image = it => { const i = el('img'); i.src = it.full ?? it.url; i.alt = it.alt; return i; };
+const print = it => { const b = el('button'); const i = image(it); i.src = it.url; b.append(i); b.onclick = () => openViewer(album.items.indexOf(it)); return b; };
+const slide = it => { const d = el('div'); d.append(image(it)); return d; };
+const paintPrints = () => $('prints').replaceChildren(...album.items.map(print));
+
+// Gemeinsame Galerie: weitere Seiten laden, sobald man ans Ende kommt
+async function loadMore() {
+  const a = album;
+  if (!a?.more || a.loading || a.done()) return;
+  a.loading = true;
+  try {
+    const items = await a.more();
+    if (album !== a) return items.forEach(drop);
+    a.items.push(...items);
+    $('prints').append(...items.map(print));
+    if ($('viewer').open) $('strip').append(...items.map(slide));
+  } finally { a.loading = false; }
+  if (album === a && nearEnd()) loadMore().catch(console.error);
 }
+const nearEnd = () => view === 'album' && $('album-end').getBoundingClientRect().top < innerHeight * 2;
+addEventListener('scroll', () => { if (album?.more && nearEnd()) loadMore().catch(console.error); }, { passive: true });
+
 function openViewer(i) {
-  $('strip').replaceChildren(...album.items.map(it => { const d = el('div'); d.append(image(it)); return d; }));
+  $('strip').replaceChildren(...album.items.map(slide));
   $('viewer').showModal();
   $('strip').scrollLeft = i * $('strip').clientWidth;
+  settle();
 }
 const current = () => Math.max(0, Math.min(album.items.length - 1, Math.round($('strip').scrollLeft / $('strip').clientWidth)));
+let settleTimer;
+$('strip').onscroll = () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 120); };
+function settle() { // große Bilder nur rund um das aktuelle im Speicher halten
+  if (!album || !$('viewer').open) return;
+  const a = album, at = current();
+  $('v-delete').hidden = !a.items[at]?.remove;
+  $('v-by').textContent = a.items[at]?.by ? `Von ${a.items[at].by}` : '';
+  if (!a.more) return;
+  a.items.forEach((it, i) => {
+    const near = Math.abs(i - at) <= 1, img = $('strip').children[i]?.firstChild;
+    if (!img) return;
+    if (near) it.load().then(() => { if (album === a && it.full) img.src = it.full; }).catch(() => { });
+    else if (it.full && Math.abs(i - at) > 3) { img.src = it.url; it.release(); }
+  });
+  if (at > a.items.length - 6) loadMore().catch(console.error);
+}
 $('viewer').onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); $('strip').scrollLeft = (current() + d) * $('strip').clientWidth; } };
 $('v-close').onclick = () => $('viewer').close();
-$('v-share').onclick = guard(() => share([album.items[current()].file]));
-$('share-all').onclick = guard(() => share(album.items.map(i => i.file)));
+$('v-share').onclick = guard(async () => { const it = album.items[current()]; if (!it.file) await it.load(); await share([it.file]); });
+$('v-delete').onclick = guard(async () => {
+  const a = album, i = current(), it = a.items[i];
+  if (!await ask('Bild löschen?', 'Es verschwindet sofort für alle Gäste.', 'Löschen')) return;
+  await it.remove();
+  if (album !== a) return;
+  a.items.splice(a.items.indexOf(it), 1); a.total--;
+  $('strip').children[i].remove(); $('prints').children[i].remove(); drop(it);
+  $('album-note').textContent = `${photos(a.total)} von allen Gästen`;
+  if (a.items.length) settle(); else $('viewer').close();
+});
+let pack = null; // Paket ist geladen und wartet auf den zweiten Tipp, denn iOS erlaubt Teilen nur direkt nach einer Berührung
+$('share-all').onclick = guard(async () => {
+  const a = album, b = $('share-all');
+  if (!a.more) return share(a.items.map(i => i.file));
+  if (pack?.a === a) {
+    await share(pack.files);
+    a.from = pack.to; pack = null;
+    b.textContent = a.from >= a.items.length && a.done() ? 'Alles gesichert. Noch einmal von vorn' : `Weiter ab Bild ${a.from + 1}`;
+    if (a.from >= a.items.length && a.done()) a.from = 0;
+    return;
+  }
+  b.disabled = true;
+  try {
+    const from = a.from ?? 0;
+    while (a.items.length < from + 20 && !a.done()) { await loadMore(); await wait(50); }
+    const part = a.items.slice(from, from + 20), files = [];
+    for (const it of part) { b.textContent = `Bild ${files.length + 1} von ${part.length} wird geladen`; const had = !!it.file; await it.load(); files.push(it.file); if (!had) it.release(); }
+    if (album !== a) return;
+    pack = { a, files, to: from + part.length };
+    b.textContent = `Bild ${from + 1} bis ${pack.to} jetzt sichern`;
+  } catch (e) { b.textContent = 'Noch einmal versuchen'; throw e; } finally { b.disabled = false; }
+});
 $('v-rotate').onclick = guard(async () => {
   const i = current(), a = album, old = a.items[i];
   $('v-rotate').disabled = true;
@@ -349,6 +449,7 @@ $('toss').onclick = guard(async () => {
 /* ---------- Start ---------- */
 drawClock($('clock'));
 document.querySelectorAll('.to-lab').forEach(b => b.onclick = guard(goLab));
+document.querySelectorAll('.to-load').forEach(b => b.onclick = guard(home));
 document.querySelectorAll('.to-cam').forEach(b => b.onclick = goCamera);
 document.addEventListener('visibilitychange', () => { // iOS friert den Kamerastream im Hintergrund ein
   if (view !== 'camera') return;
@@ -358,11 +459,21 @@ const standalone = navigator.standalone || matchMedia('(display-mode: standalone
 $('install').hidden = standalone || !/iPhone|iPad/.test(navigator.userAgent);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
 
+function home() { if (roll) goCamera(); else return goLab(); }
 try {
+  await party.init({
+    show, toast, ask, share, goLab, goCamera, home, photos, fast: FAST,
+    shellColour: s => SHELL[s][1],
+    useRoll: (r, onlyIf) => { if (!onlyIf || roll?.id === onlyIf) roll = r; },
+    progress: () => { if (view === 'lab') paintLab().catch(console.error); },
+    openShared: g => { setAlbum(g, g.name); if (nearEnd()) loadMore().catch(console.error); }
+  });
   const rolls = await db.allRolls();
-  roll = rolls.find(r => r.status === 'active') ?? null;
+  roll = rolls.filter(r => r.status === 'active').sort((a, b) => (b.usedAt ?? b.createdAt) - (a.usedAt ?? a.createdAt))[0] ?? null;
   $('load-form').elements.shell.value = shellOf(rolls.sort((a, b) => b.createdAt - a.createdAt)[0]); // zuletzt benutzte Farbe
-  if (roll && roll.count >= roll.size) await handIn(); // App wurde nach dem letzten Bild geschlossen
+  const over = roll && (roll.count >= roll.size || roll.party && Date.now() >= roll.readyAt);
+  if (party.partyInLink()) await party.openParty(party.partyInLink());
+  else if (over) await handIn(); // App wurde nach dem letzten Bild geschlossen
   else if (!roll && rolls.length) await goLab();
   else goCamera();
 } catch (e) {

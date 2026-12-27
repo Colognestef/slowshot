@@ -20,6 +20,7 @@ const run = async (mode, fn) => {
 };
 export const allRolls = () => run('readonly', r => r.getAll());
 export const saveRoll = roll => run('readwrite', r => r.put(roll));
+export const deleteShot = id => run('readwrite', (_, s) => { s.delete(id); });
 export const saveShot = shot => run('readwrite', (_, s) => s.put(shot));
 // Bild und Zählerstand gehören zusammen: entweder beides oder nichts.
 export const saveBoth = (roll, shot) => run('readwrite', (r, s) => { s.put(shot); r.put(roll); });

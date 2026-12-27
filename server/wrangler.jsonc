@@ -1,0 +1,17 @@
+{
+  // Der Party-Server. Cloudflare liest diese Datei beim Veröffentlichen.
+  "name": "slowshot-party",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    // Nur diese Seite darf den Server aus dem Browser ansprechen.
+    "ALLOWED_ORIGIN": "https://colognestef.github.io"
+  },
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "Party" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }],
+  // Bremst das Durchprobieren des Gastgeber-Passworts: 5 Versuche pro Minute.
+  "ratelimits": [{ "name": "HOST_LIMIT", "namespace_id": "9001", "simple": { "limit": 5, "period": 60 } }]
+  // Das Geheimnis HOST_PASSWORD wird im Cloudflare-Dashboard gesetzt, nie hier.
+}
