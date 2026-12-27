@@ -40,6 +40,7 @@ legend{float:left;padding:0;font-weight:700}
 .seg input:focus-visible+span{outline:3px solid var(--blue)}
 .check{display:flex;align-items:center;gap:12px;min-height:44px}
 .check input{width:24px;height:24px;accent-color:var(--ink);margin:0}
+@supports (-webkit-touch-callout:none){.check input{width:auto;height:auto;accent-color:var(--blue)}} /* iOS: nativer Schalter */
 .load-body>.plain{display:block;margin:6px auto 0}
 .note{font-size:15px;margin-top:8px}
 
