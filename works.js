@@ -17,14 +17,14 @@ function gear(teeth, m, fill, dark, holes = 5) {
     const a = i / holes * 2 * Math.PI, x = Math.cos(a) * r * .55, y = Math.sin(a) * r * .55;
     d += `M${f1(x - hr)} ${f1(y)}a${f1(hr)} ${f1(hr)} 0 1 0 ${f1(hr * 2)} 0a${f1(hr)} ${f1(hr)} 0 1 0 ${f1(-hr * 2)} 0Z`;
   }
-  return `<path d="${d}" fill="${dark}" transform="translate(0 3)" fill-rule="evenodd"/><path d="${d}" fill="${fill}" fill-rule="evenodd"/>
-    <circle r="${f1(r * .8)}" fill="none" stroke="${dark}" stroke-width="1.5" opacity=".5"/><circle r="${f1(r * .2)}" fill="${dark}"/><circle r="${f1(r * .11)}" fill="#e9eef0"/>`;
+  return `<path d="${d}" style="fill:${dark}" transform="translate(0 3)" fill-rule="evenodd"/><path d="${d}" style="fill:${fill}" fill-rule="evenodd"/>
+    <circle r="${f1(r * .8)}" fill="none" style="stroke:${dark}" stroke-width="1.5" opacity=".5"/><circle r="${f1(r * .2)}" style="fill:${dark}"/><circle r="${f1(r * .11)}" fill="#e9eef0"/>`;
 }
 const deg = r => r * 180 / Math.PI;
 // Winkel des zweiten Rades, damit seine Lücke genau auf den Zahn des ersten trifft
 const mesh = (a1, t1, t2, dir) => dir + 180 + 180 / t2 - (a1 - dir) * t1 / t2;
 
-const screw = (x, y) => `<g transform="translate(${f1(x)} ${f1(y)})"><circle r="10" fill="#0b7f88" opacity=".55"/><circle r="6.5" fill="#dfe7e8"/><path d="M-4 0H4M0 -4V4" stroke="#5f7276" stroke-width="1.8" transform="rotate(28)"/></g>`;
+const screw = (x, y) => `<g transform="translate(${f1(x)} ${f1(y)})"><circle r="10" style="fill:var(--drop)" opacity=".5"/><circle r="6.5" fill="#dfe7e8"/><path d="M-4 0H4M0 -4V4" stroke="#5f7276" stroke-width="1.8" transform="rotate(28)"/></g>`;
 
 let state = null;
 
@@ -49,7 +49,7 @@ export function drawWorks(svg, view, el, size) {
     const x = centre - (n - 1) * pitch;
     frames += `<rect x="${f1(x - pitch * .45)}" y="${f1(fy - fh * .29)}" width="${f1(pitch * .9)}" height="${f1(fh * .58)}" rx="2" fill="#7d3413" opacity=".75"/><text x="${f1(x)}" y="${f1(fy + fh * .1)}" text-anchor="middle" font-size="${f1(fh * .3)}" fill="#ffb469">${n}</text>`;
   }
-  const long = pitch * (size + 4), perf = y => `<path d="M${f1(centre + pitch * 2 - long)} ${f1(y)}H${f1(centre + pitch * 2)}" stroke="#35cfd2" stroke-width="${f1(fh * .085)}" stroke-dasharray="${f1(pitch / 16)} ${f1(pitch / 16)}"/>`;
+  const long = pitch * (size + 4), perf = y => `<path d="M${f1(centre + pitch * 2 - long)} ${f1(y)}H${f1(centre + pitch * 2)}" style="stroke:var(--back)" stroke-width="${f1(fh * .085)}" stroke-dasharray="${f1(pitch / 16)} ${f1(pitch / 16)}"/>`;
 
   // Platine und Blitz-Kondensator
   const p = { x: side.x - 12, y: side.y - 14, w: side.w + 26, h: side.h + 28 };
@@ -76,9 +76,9 @@ export function drawWorks(svg, view, el, size) {
   <g><rect x="${f1(batX + batW - 3)}" y="${f1(batY + 11)}" width="8" height="16" rx="2" fill="#cfd8db"/><rect x="${f1(batX)}" y="${f1(batY)}" width="${f1(batW)}" height="38" rx="5" fill="url(#cell)"/>
     <rect x="${f1(batX + batW * .68)}" y="${f1(batY)}" width="${f1(batW * .24)}" height="38" fill="#ffd21f"/><path d="M${f1(batX + batW * .8 - 6)} ${f1(batY + 19)}h12m-6 -6v12M${f1(batX + 12)} ${f1(batY + 19)}h12" stroke="#07272d" stroke-width="3"/></g>
   ${screw(24, 24 + (parseFloat(getComputedStyle(view).paddingTop) - 16))}${screw(W - 22, H - 22)}${screw(22, H - 22)}
-  <g id="g1" transform="translate(${f1(a.x)} ${f1(a.y)})"><g>${gear(T[0], m, '#f4fbfb', '#5fa5aa', 6)}</g></g>
-  <g id="g3" transform="translate(${f1(c.x)} ${f1(c.y)})"><g>${gear(T[2], m, '#ff5c9a', '#a3114c', 5)}</g></g>
-  ${mids.map((b, i) => `<g id="g2-${i}" transform="translate(${f1(b.x)} ${f1(b.y)})"><g>${gear(10, m, i % 2 ? '#f4fbfb' : '#ffd21f', i % 2 ? '#5fa5aa' : '#a87c00', 0)}</g></g>`).join('')}`;
+  <g id="g1" transform="translate(${f1(a.x)} ${f1(a.y)})"><g>${gear(T[0], m, 'var(--g-main)', 'var(--g-main-dk)', 6)}</g></g>
+  <g id="g3" transform="translate(${f1(c.x)} ${f1(c.y)})"><g>${gear(T[2], m, 'var(--g-film)', 'var(--g-film-dk)', 5)}</g></g>
+  ${mids.map((b, i) => `<g id="g2-${i}" transform="translate(${f1(b.x)} ${f1(b.y)})"><g>${gear(10, m, i % 2 ? 'var(--g-main)' : 'var(--g-mid)', i % 2 ? 'var(--g-main-dk)' : 'var(--g-mid-dk)', 0)}</g></g>`).join('')}`;
 
   const $ = s => svg.querySelector(s);
   state = { run: $('#film-run'), g: ['#g1', ...mids.map((_, i) => '#g2-' + i), '#g3'].map(s => $(s + '>g')), T, dir, pitch, r3: m * 9 };
@@ -100,10 +100,10 @@ export function drawClock(svg) {
   const C = { x: B.x + m * 14 * Math.cos(d2 * Math.PI / 180), y: B.y + m * 14 * Math.sin(d2 * Math.PI / 180) };
   const a2 = mesh(0, t[0], t[1], d1), a3 = mesh(a2, t[1], t[2], d2), put = (p, a, g) => `<g transform="translate(${f1(p.x)} ${f1(p.y)}) rotate(${f1(a)})">${g}</g>`;
   svg.innerHTML = `<defs><clipPath id="face"><circle cx="200" cy="200" r="192"/></clipPath></defs>
-    <circle cx="200" cy="200" r="200" fill="#c90f58"/>
-    <g clip-path="url(#face)"><circle cx="200" cy="200" r="192" fill="#ff6ea6"/>
-      ${put(A, 0, gear(t[0], m, '#f4fbfb', '#c98aa5', 6))}${put(C, a3, gear(t[2], m, '#27c9cd', '#0b7f88', 5))}${put(B, a2, gear(t[1], m, '#ffd21f', '#a87c00', 4))}
-      <circle cx="200" cy="200" r="192" fill="#ff2e7e" opacity=".5"/>
+    <circle cx="200" cy="200" r="200" style="fill:var(--disc-rim)"/>
+    <g clip-path="url(#face)"><circle cx="200" cy="200" r="192" style="fill:var(--disc-in)"/>
+      ${put(A, 0, gear(t[0], m, '#f4fbfb', '#b9a3ad', 6))}${put(C, a3, gear(t[2], m, 'var(--disc-gear)', 'var(--disc-gear-dk)', 5))}${put(B, a2, gear(t[1], m, '#ffd21f', '#a87c00', 4))}
+      <circle cx="200" cy="200" r="192" style="fill:var(--disc)" opacity=".5"/>
       <path d="M40 130A176 176 0 0 1 130 40" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" opacity=".6"/></g>
     <path d="M200 200V54M200 200H102" stroke="#fff" stroke-width="22" stroke-linecap="round"/><circle cx="200" cy="200" r="19" fill="#fff"/>`;
 }

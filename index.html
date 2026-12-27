@@ -25,9 +25,10 @@
     <p class="lead">Heute fotografiert, morgen um 9&nbsp;Uhr entwickelt</p>
     <form id="load-form">
       <div class="field" role="radiogroup" aria-labelledby="l-film"><span class="field-name" id="l-film">Film</span>
-        <div class="seg">
+        <div class="seg two">
           <label><input type="radio" name="film" value="gold" checked><span>Goldton</span></label>
           <label><input type="radio" name="film" value="green"><span>Kühlgrün</span></label>
+          <label><input type="radio" name="film" value="bw"><span>Schwarzweiß</span></label>
           <label><input type="radio" name="film" value="random"><span>Zufall</span></label>
         </div>
       </div>
@@ -35,6 +36,15 @@
         <div class="seg">
           <label><input type="radio" name="size" value="24" checked><span>24</span></label>
           <label><input type="radio" name="size" value="27"><span>27</span></label>
+        </div>
+      </div>
+      <div class="field" role="radiogroup" aria-labelledby="l-shell"><span class="field-name" id="l-shell">Farbe</span>
+        <div class="swatches">
+          <label data-shell="turquoise"><input type="radio" name="shell" value="turquoise" aria-label="Türkis" checked><i></i></label>
+          <label data-shell="pink"><input type="radio" name="shell" value="pink" aria-label="Pink"><i></i></label>
+          <label data-shell="yellow"><input type="radio" name="shell" value="yellow" aria-label="Gelb"><i></i></label>
+          <label data-shell="clear"><input type="radio" name="shell" value="clear" aria-label="Klar"><i></i></label>
+          <span id="shell-name" aria-hidden="true">Türkis</span>
         </div>
       </div>
       <label class="check"><input type="checkbox" switch name="stamp" checked> Datum aufs Bild drucken</label>

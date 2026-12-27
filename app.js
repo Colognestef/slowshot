@@ -6,7 +6,10 @@ import { drawWorks, turnWorks, drawClock } from './works.js';
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FAST = new URLSearchParams(location.search).has('schnell'); // zum Testen: Labor braucht 10 Sekunden
-const FILM = { gold: 'Goldton', green: 'Kühlgrün' };
+const FILM = { gold: 'Goldton', green: 'Kühlgrün', bw: 'Schwarzweiß' };
+const SHELL = { turquoise: ['Türkis', '#1fc0c6'], pink: ['Pink', '#ff5f9e'], yellow: ['Gelb', '#ffc92b'], clear: ['Klar', '#d9e2e5'] };
+const shellOf = r => SHELL[r?.shell] ? r.shell : 'turquoise'; // ältere Filme haben noch keine Farbe
+const chosenShell = () => $('load-form').elements.shell.value;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 let roll = null;      // eingelegter Film
@@ -17,12 +20,16 @@ let album = null;     // { roll, items: [{ shot, url, file }] }
 /* ---------- Ansichten ---------- */
 let view;
 function show(name) {
+  const was = view;
   view = name;
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== name;
+  const shell = name === 'camera' ? shellOf(roll) : chosenShell();
+  document.documentElement.dataset.shell = shell;
+  $('shell-name').textContent = SHELL[chosenShell()][0];
   const blue = name === 'lab' || name === 'album';
   document.documentElement.classList.toggle('lab', blue);
-  document.querySelector('meta[name=theme-color]').content = blue ? '#d61a64' : '#1fc0c6';
-  scrollTo(0, 0);
+  document.querySelector('meta[name=theme-color]').content = blue ? '#d61a64' : SHELL[shell][1];
+  if (view !== was) scrollTo(0, 0);
   if (name === 'camera') { layoutWorks(); startCamera(); } else stopCamera();
   if (name !== 'album') closeAlbum();
 }
@@ -51,12 +58,14 @@ $('load-form').onsubmit = guard(async e => {
   e.preventDefault();
   sound.wake();
   const f = new FormData(e.target), film = f.get('film');
-  const next = { id: newId(), film: film === 'random' ? (Math.random() < .5 ? 'gold' : 'green') : film, size: +f.get('size'), stamp: f.has('stamp'), count: 0, wound: true, status: 'active', createdAt: Date.now() };
+  const next = { id: newId(), film: film === 'random' ? Object.keys(FILM)[Math.random() * 3 | 0] : film, shell: f.get('shell'), size: +f.get('size'), stamp: f.has('stamp'), count: 0, wound: true, status: 'active', createdAt: Date.now() };
   await db.saveRoll(next);
   roll = next;
   navigator.storage?.persist?.().catch(() => {});
   goCamera();
 });
+
+for (const r of $('load-form').elements.shell) r.onchange = () => show('load'); // Farbe sofort zeigen
 
 /* ---------- Kamera ---------- */
 async function startCamera() {
@@ -233,7 +242,8 @@ async function paintLab() {
   tickLab();
 }
 function bag(r) {
-  const a = el('article', 'bag'), flap = el('div', 'flap'), box = el('div', 'bag-in');
+  const a = el('article', 'bag'); a.dataset.shell = shellOf(r);
+  const flap = el('div', 'flap'), box = el('div', 'bag-in');
   flap.append(el('b', '', FILM[r.film]), el('span', '', photos(r.count)));
   a.append(flap, box);
   if (r.status !== 'done' && Date.now() < r.readyAt) {
@@ -351,6 +361,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 try {
   const rolls = await db.allRolls();
   roll = rolls.find(r => r.status === 'active') ?? null;
+  $('load-form').elements.shell.value = shellOf(rolls.sort((a, b) => b.createdAt - a.createdAt)[0]); // zuletzt benutzte Farbe
   if (roll && roll.count >= roll.size) await handIn(); // App wurde nach dem letzten Bild geschlossen
   else if (!roll && rolls.length) await goLab();
   else goCamera();

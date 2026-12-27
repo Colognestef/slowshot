@@ -9,7 +9,8 @@ const rng = seed => () => {
 // Je Kanal [Schwarzwert, Gamma, Weißwert]: Schatten anheben, Lichter einfärben.
 const FILMS = {
   gold:  { sat: 1.12, r: [18, .90, 255], g: [12, .99, 246], b: [16, 1.16, 214] },
-  green: { sat: .94,  r: [8, 1.10, 243], g: [18, .94, 252], b: [22, 1.00, 238] }
+  green: { sat: .94,  r: [8, 1.10, 243], g: [18, .94, 252], b: [22, 1.00, 238] },
+  bw:    { mono: true, r: [10, 1.4, 250], g: [10, 1.4, 250], b: [10, 1.4, 246] } // leicht warmes Fotopapier
 };
 const N = 512;
 let noise;
@@ -22,11 +23,11 @@ function grainTile() {
     noise[y * N + x] = raw[y * N + x] * .7 + (raw[y * N + (x + 1 & m)] + raw[(y + 1 & m) * N + x] + raw[(y + 1 & m) * N + (x + 1 & m)]) * .45;
   return noise;
 }
-const curve = ([lo, gamma, hi], gain) => {
+const curve = ([lo, gamma, hi], gain, punch = .35) => {
   const lut = new Float32Array(256);
   for (let i = 0; i < 256; i++) {
     let v = Math.min(1, Math.pow(i / 255, gamma) * gain);
-    v = v * .65 + v * v * (3 - 2 * v) * .35; // weiche S-Kurve
+    v = v * (1 - punch) + v * v * (3 - 2 * v) * punch; // weiche S-Kurve
     lut[i] = lo + v * (hi - lo);
   }
   return lut;
@@ -65,12 +66,19 @@ export async function develop(shot, roll) {
 
   // Farbe und Korn
   const f = FILMS[roll.film], gain = .97 + rnd() * .17, warm = (rnd() - .5) * .07;
-  const R = curve(f.r, gain * (1 + warm)), G = curve(f.g, gain * (1 + (rnd() - .5) * .03)), B = curve(f.b, gain * (1 - warm));
+  const shift = (rnd() - .5) * .03, cast = f.mono ? 0 : 1, punch = f.mono ? .95 : .35;
+  const R = curve(f.r, gain * (1 + warm * cast), punch), G = curve(f.g, gain * (1 + shift * cast), punch), B = curve(f.b, gain * (1 - warm * cast), punch);
   const tile = grainTile(), ox = rnd() * N | 0, oy = rnd() * N | 0, amount = 10.5 + rnd() * 5.5, scale = 1100 / long;
   const data = x.getImageData(0, 0, w, h), d = data.data;
   for (let py = 0, i = 0; py < h; py++) {
     const row = ((py * scale | 0) + oy & N - 1) * N;
     for (let px = 0; px < w; px++, i += 4) {
+      if (f.mono) { // Rot zählt etwas mehr: hellere Haut, dunklerer Himmel
+        const v = d[i] * .42 + d[i + 1] * .46 + d[i + 2] * .12 + .5 | 0;
+        const n = tile[row + ((px * scale | 0) + ox & N - 1)] * amount * (1.25 - v / 300);
+        d[i] = R[v] + n; d[i + 1] = G[v] + n; d[i + 2] = B[v] + n;
+        continue;
+      }
       const r = R[d[i]], g = G[d[i + 1]], b = B[d[i + 2]];
       const l = r * .3 + g * .59 + b * .11;
       const n = tile[row + ((px * scale | 0) + ox & N - 1)] * amount * (1.15 - l / 300);
@@ -86,7 +94,7 @@ export async function develop(shot, roll) {
     x.globalCompositeOperation = 'screen';
     const side = rnd() * 4 | 0, at = rnd(), strength = .55 + rnd() * .4;
     const cx = side === 0 ? 0 : side === 1 ? w : at * w, cy = side === 2 ? 0 : side === 3 ? h : at * h;
-    for (const [size, colour] of [[.62, '225,45,12'], [.4, '255,120,20'], [.17, '255,225,150']]) {
+    for (const [size, colour] of f.mono ? [[.62, '120,120,118'], [.4, '190,190,186'], [.17, '245,245,240']] : [[.62, '225,45,12'], [.4, '255,120,20'], [.17, '255,225,150']]) {
       const rad = long * size * (.75 + rnd() * .45);
       x.save(); x.translate(cx, cy); x.scale(side < 2 ? .62 : 1.3, side < 2 ? 1.3 : .62);
       const g = x.createRadialGradient(0, 0, 0, 0, 0, rad);
@@ -95,19 +103,19 @@ export async function develop(shot, roll) {
     }
   }
   x.globalCompositeOperation = 'source-over';
-  if (roll.stamp) await stamp(x, w, h, new Date(shot.takenAt));
+  if (roll.stamp) await stamp(x, w, h, new Date(shot.takenAt), f.mono);
 
   return toBuffer(c);
 }
 
-async function stamp(x, w, h, date) {
+async function stamp(x, w, h, date, mono) {
   const px = Math.round(Math.min(w, h) * .036), pad = Math.min(w, h) * .065;
   const font = `${px}px DSEG7`;
   await document.fonts.load(font, '0123456789').catch(() => {});
   const p = n => String(n).padStart(2, '0');
   x.save();
   x.font = font; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
-  x.fillStyle = '#ff9140'; x.shadowColor = '#ff4a10'; x.shadowBlur = px * .45; x.globalAlpha = .92;
+  x.fillStyle = mono ? '#f4f3ee' : '#ff9140'; x.shadowColor = mono ? '#000' : '#ff4a10'; x.shadowBlur = px * .45; x.globalAlpha = .92;
   const year = p(date.getFullYear() % 100), right = w - pad, y = h - pad;
   const yw = x.measureText(year).width;
   x.fillText(year, right, y);
