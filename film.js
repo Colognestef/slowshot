@@ -66,7 +66,7 @@ export async function develop(shot, roll) {
   // Farbe und Korn
   const f = FILMS[roll.film], gain = .97 + rnd() * .17, warm = (rnd() - .5) * .07;
   const R = curve(f.r, gain * (1 + warm)), G = curve(f.g, gain * (1 + (rnd() - .5) * .03)), B = curve(f.b, gain * (1 - warm));
-  const tile = grainTile(), ox = rnd() * N | 0, oy = rnd() * N | 0, amount = 13 + rnd() * 7, scale = 1100 / long;
+  const tile = grainTile(), ox = rnd() * N | 0, oy = rnd() * N | 0, amount = 10.5 + rnd() * 5.5, scale = 1100 / long;
   const data = x.getImageData(0, 0, w, h), d = data.data;
   for (let py = 0, i = 0; py < h; py++) {
     const row = ((py * scale | 0) + oy & N - 1) * N;
