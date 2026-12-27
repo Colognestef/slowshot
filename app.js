@@ -355,18 +355,23 @@ function setAlbum(next, title, colour) {
   $('prints').classList.toggle('grid', shared);
   $('v-rotate').hidden = shared;
   $('toss').hidden = shared;
-  $('share-all').hidden = shared && !album.items.length;
-  $('share-all').textContent = shared ? 'Bilder in 20er-Paketen sichern' : 'Alle sichern oder teilen';
+  $('share-all').hidden = $('pick').hidden = !album.items.length;
+  $('share-all').textContent = shared ? 'Bilder zum Sichern auswählen' : 'Alle sichern oder teilen';
+  setPicking(false);
   $('album-note').textContent = !shared ? '' : album.items.length ? `${photos(album.total)} von allen Gästen` : 'Auf diesem Film ist kein Bild.';
   paintPrints();
   show('album', colour);
 }
 function closeAlbum() {
+  if (picking) setPicking(false);
   album?.items.forEach(drop);
   album = null; $('prints').replaceChildren(); $('strip').replaceChildren();
 }
 const image = it => { const i = el('img'); i.src = it.full ?? it.url; i.alt = it.alt; return i; };
-const print = it => { const b = el('button'); const i = image(it); i.src = it.url; b.append(i); b.onclick = () => openViewer(album.items.indexOf(it)); return b; };
+const print = it => {
+  const b = el('button'), i = image(it); i.src = it.url; b.append(i, el('i', 'tick'));
+  it.button = b; b.onclick = () => picking ? togglePick(it) : openViewer(album.items.indexOf(it)); return b;
+};
 const slide = it => { const d = el('div'); d.append(image(it)); return d; };
 const paintPrints = () => $('prints').replaceChildren(...album.items.map(print));
 
@@ -406,7 +411,7 @@ function settle() { // große Bilder nur rund um das aktuelle im Speicher halten
     const near = Math.abs(i - at) <= 1, img = $('strip').children[i]?.firstChild;
     if (!img) return;
     if (near) it.load().then(() => { if (album === a && it.full) img.src = it.full; }).catch(() => { });
-    else if (it.full && Math.abs(i - at) > 3) { img.src = it.url; it.release(); }
+    else if (it.full && !picking?.has(it) && Math.abs(i - at) > 3) { img.src = it.url; it.release(); }
   });
   if (at > a.items.length - 6) loadMore().catch(console.error);
 }
@@ -423,27 +428,62 @@ $('v-delete').onclick = guard(async () => {
   $('album-note').textContent = `${photos(a.total)} von allen Gästen`;
   if (a.items.length) settle(); else $('viewer').close();
 });
-let pack = null; // Paket ist geladen und wartet auf den zweiten Tipp, denn iOS erlaubt Teilen nur direkt nach einer Berührung
-$('share-all').onclick = guard(async () => {
-  const a = album, b = $('share-all');
-  if (!a.more) return share(a.items.map(i => i.file));
-  if (pack?.a === a) {
-    await share(pack.files);
-    a.from = pack.to; pack = null;
-    b.textContent = a.from >= a.items.length && a.done() ? 'Alles gesichert. Noch einmal von vorn' : `Weiter ab Bild ${a.from + 1}`;
-    if (a.from >= a.items.length && a.done()) a.from = 0;
-    return;
+$('share-all').onclick = guard(() => album.more ? setPicking(true) : share(album.items.map(i => i.file)));
+
+/* Auswahl: Partybilder werden schon beim Markieren geladen, denn iOS erlaubt Teilen nur direkt nach einer Berührung */
+const PICK_MAX = 30;
+let picking = null, loading = 0;
+function setPicking(on) {
+  picking?.forEach(it => mark(it, false));
+  picking = on ? new Set() : null;
+  $('album').classList.toggle('picking', on);
+  $('pick').textContent = on ? 'Fertig' : 'Auswählen';
+  $('pick-bar').hidden = !on;
+  document.querySelector('.album-actions').hidden = on;
+  paintPicking();
+}
+function mark(it, on) {
+  if (on) picking.add(it); else { picking.delete(it); if (!$('viewer').open) it.release?.(); }
+  it.button?.setAttribute('aria-pressed', on);
+}
+function togglePick(it) {
+  if (!picking.has(it) && picking.size >= PICK_MAX) return toast(`Höchstens ${PICK_MAX} Bilder auf einmal. Sichere erst diese, dann wählst du weiter.`);
+  mark(it, !picking.has(it));
+  loadPicked(); paintPicking();
+}
+function loadPicked() {
+  if (!picking) return;
+  for (const it of picking) {
+    if (loading >= 3) return;
+    if (it.file || it.busy) continue;
+    loading++;
+    it.load().catch(() => { if (picking?.has(it)) { mark(it, false); toast('Ein Bild konnte nicht geladen werden. Tippe es noch einmal an.'); } })
+      .finally(() => { loading--; loadPicked(); paintPicking(); });
   }
-  b.disabled = true;
-  try {
-    const from = a.from ?? 0;
-    while (a.items.length < from + 20 && !a.done()) { await loadMore(); await wait(50); }
-    const part = a.items.slice(from, from + 20), files = [];
-    for (const it of part) { b.textContent = `Bild ${files.length + 1} von ${part.length} wird geladen`; const had = !!it.file; await it.load(); files.push(it.file); if (!had) it.release(); }
-    if (album !== a) return;
-    pack = { a, files, to: from + part.length };
-    b.textContent = `Bild ${from + 1} bis ${pack.to} jetzt sichern`;
-  } catch (e) { b.textContent = 'Noch einmal versuchen'; throw e; } finally { b.disabled = false; }
+}
+function paintPicking() {
+  if (!picking) return;
+  const n = picking.size, ready = [...picking].filter(it => it.file).length, total = album.total ?? album.items.length;
+  $('pick-count').textContent = !n ? 'Tippe auf die Bilder, die du sichern willst.' : ready < n ? `${ready} von ${n} geladen` : `${n} ausgewählt`;
+  $('pick-save').disabled = !n || ready < n;
+  $('pick-all').textContent = total <= PICK_MAX ? 'Alle' : `Nächste ${PICK_MAX}`;
+}
+$('pick').onclick = () => setPicking(!picking);
+$('pick-all').onclick = guard(async () => { // bei großen Partys: immer die nächsten, die noch nicht gesichert sind
+  const a = album, open = () => a.items.filter(it => !it.saved);
+  $('pick-all').disabled = true;
+  try { while (a.more && !a.done() && open().length < PICK_MAX) { await loadMore(); await wait(50); } } finally { $('pick-all').disabled = false; }
+  if (album !== a || !picking) return;
+  const next = (open().length ? open() : a.items).slice(0, PICK_MAX);
+  for (const it of [...picking]) if (!next.includes(it)) mark(it, false);
+  for (const it of next) mark(it, true);
+  loadPicked(); paintPicking();
+});
+$('pick-save').onclick = guard(async () => {
+  const chosen = [...picking].sort((x, y) => album.items.indexOf(x) - album.items.indexOf(y));
+  if (!await share(chosen.map(it => it.file))) return; // abgebrochen: Auswahl bleibt stehen
+  for (const it of chosen) { it.saved = true; it.button?.classList.add('saved'); if (picking?.has(it)) mark(it, false); }
+  paintPicking();
 });
 $('v-rotate').onclick = guard(async () => {
   const i = current(), a = album, old = a.items[i];
@@ -459,14 +499,14 @@ $('v-rotate').onclick = guard(async () => {
 });
 async function share(files) {
   if (navigator.canShare?.({ files })) {
-    try { await navigator.share({ files }); } catch (e) { if (e.name !== 'AbortError') throw e; }
-    return;
+    try { await navigator.share({ files }); return true; } catch (e) { if (e.name !== 'AbortError') throw e; return false; }
   }
   for (const f of files) { // Browser ohne Teilen-Menü: herunterladen
     const a = el('a'), url = URL.createObjectURL(f);
     a.href = url; a.download = f.name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000); await wait(150);
   }
+  return true;
 }
 $('toss').onclick = guard(async () => {
   if (await ask('Abzüge wegwerfen?', `${photos(album.items.length)} von diesem Film werden endgültig gelöscht. Sichere vorher, was du behalten willst.`, 'Wegwerfen')) { await db.deleteRoll(album.roll.id); await goLab(); }

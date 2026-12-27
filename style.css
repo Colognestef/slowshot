@@ -163,6 +163,17 @@ input[type=checkbox]:not(#shutter){width:24px;height:24px;margin:0;accent-color:
 #prints.grid{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(32%,150px),1fr));gap:3px}
 #prints.grid button{margin:0}
 #prints.grid img{aspect-ratio:3/4;object-fit:cover}
+.tick{display:none}
+#prints button{position:relative}
+.picking .tick{display:block;position:absolute;right:8px;top:8px;width:26px;height:26px;border-radius:50%;border:1.5px solid #fff;background:#0006;box-shadow:0 0 0 1px #0004}
+.picking [aria-pressed=true] img{opacity:.6}
+.picking [aria-pressed=true] .tick{background:#fff}
+.picking [aria-pressed=true] .tick::after{content:"";position:absolute;left:8px;top:3px;width:6px;height:12px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(43deg)}
+.picking .saved::after{content:"Gesichert";position:absolute;left:0;bottom:0;padding:2px 8px;background:#000b;color:#fff;font-size:13px;font-weight:500}
+.picking #prints{padding-bottom:130px}
+#pick-bar{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1.4fr;gap:10px;padding:12px var(--side) calc(env(safe-area-inset-bottom) + 14px);background:#000;border-top:1px solid var(--line)}
+#pick-count{grid-column:1/-1;font-size:15px;color:var(--dim)}
+#pick-bar button{padding:0 10px}
 .album-actions{display:grid;gap:6px;max-width:440px;margin:auto}
 
 dialog{border:0;padding:0;color:inherit}

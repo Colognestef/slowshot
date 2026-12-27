@@ -133,10 +133,11 @@
 
 <!-- Abzüge -->
 <main id="album" class="view" hidden>
-  <header><h1 id="album-title">Abzüge</h1><button class="plain to-lab">Labor</button></header>
+  <header><h1 id="album-title">Abzüge</h1><nav><button class="plain" id="pick">Auswählen</button><button class="plain to-lab">Labor</button></nav></header>
   <p id="album-note" class="note"></p>
   <div id="prints"></div><i id="album-end"></i>
   <div class="album-actions"><button class="primary" id="share-all">Alle sichern oder teilen</button><button class="plain" id="toss">Abzüge wegwerfen</button></div>
+  <div id="pick-bar" hidden><p id="pick-count" aria-live="polite"></p><button class="second" id="pick-all">Alle</button><button class="primary" id="pick-save">Sichern</button></div>
 </main>
 
 <dialog id="viewer" aria-label="Foto">
