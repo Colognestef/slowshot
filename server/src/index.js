@@ -75,17 +75,25 @@ export class Party extends DurableObject {
       CREATE TABLE guests (id INTEGER PRIMARY KEY, name TEXT NOT NULL, token TEXT NOT NULL UNIQUE, used INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE photos (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, guest INTEGER NOT NULL, taken INTEGER NOT NULL, thumb BLOB NOT NULL);
       CREATE TABLE files (n INTEGER PRIMARY KEY, data BLOB NOT NULL);`);
+    this.prepare();
     await this.ctx.storage.put('party', { ...p, closed: false });
     await this.ctx.storage.setAlarm(p.deleteAt);
     return this.info(await this.ctx.storage.get('party'));
   }
+  // Der Index liefert Galerieseiten, ohne alle Bilder zu durchsuchen; ältere Parties bekommen ihn nachträglich.
+  // Die Zähler stehen im Speicher, sonst läse jede Info-Anfrage alle Zeilen.
+  prepare() {
+    if (this.count) return;
+    this.sql.exec('CREATE INDEX IF NOT EXISTS by_time ON photos (taken, n)');
+    const one = t => this.sql.exec(`SELECT count(*) n FROM ${t}`).one().n;
+    this.count = { guests: one('guests'), photos: one('photos') };
+  }
   // Nach 30 Tagen verschwindet die Party samt allen Bildern und Namen.
   async alarm() { await this.wipe(); }
-  async wipe() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
+  async wipe() { this.count = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
 
   info(p) {
-    const one = q => this.sql.exec(q).one().n;
-    return { id: p.id, name: p.name, film: p.film, shell: p.shell, size: LIMITS.photos, readyAt: p.readyAt, deleteAt: p.deleteAt, closed: p.closed, now: Date.now(), guests: one('SELECT count(*) n FROM guests'), photos: one('SELECT count(*) n FROM photos') };
+    return { id: p.id, name: p.name, film: p.film, shell: p.shell, size: LIMITS.photos, readyAt: p.readyAt, deleteAt: p.deleteAt, closed: p.closed, now: Date.now(), ...this.count };
   }
 
   async fetch(req) { return answer(() => this.handle(req)); }
@@ -93,6 +101,7 @@ export class Party extends DurableObject {
   async handle(req) {
     const p = await this.ctx.storage.get('party');
     if (!p) throw new Fail(404, 'no_party');
+    this.prepare();
     const url = new URL(req.url), [, , , what = '', id = ''] = url.pathname.split('/'), key = `${req.method} ${what}`;
     const token = bearer(req), tokenHash = token && await hex(token);
     const host = tokenHash === p.hostHash;
@@ -109,9 +118,10 @@ export class Party extends DurableObject {
         if (open) throw new Fail(403, 'over');
         const b = await body(req), name = clean(b.name, 24);
         if (!name || b.consent !== true) throw new Fail(400, 'bad_request');
-        if (this.sql.exec('SELECT count(*) n FROM guests').one().n >= LIMITS.guests) throw new Fail(403, 'full');
-        const fresh = random(24);
-        this.sql.exec('INSERT INTO guests (name, token) VALUES (?, ?)', name, await hex(fresh));
+        if (this.count.guests >= LIMITS.guests) throw new Fail(403, 'full');
+        const fresh = random(24), freshHash = await hex(fresh);
+        this.sql.exec('INSERT INTO guests (name, token) VALUES (?, ?)', name, freshHash);
+        this.count.guests++;
         return json({ ...this.info(p), token: fresh }, 201);
       }
 
@@ -128,16 +138,18 @@ export class Party extends DurableObject {
         for (const b of [thumb, full]) { const v = new Uint8Array(b); if (!(v[0] === 0xff && v[1] === 0xd8 && v[2] === 0xff)) throw new Fail(415, 'not_jpeg'); }
         const taken = Math.min(+req.headers.get('x-taken-at') || Date.now(), Date.now());
         // Ab hier ohne await: Zähler und Bild ändern sich gemeinsam.
-        return this.ctx.storage.transactionSync(() => {
+        const saved = this.ctx.storage.transactionSync(() => {
           const old = this.sql.exec('SELECT guest FROM photos WHERE id = ?', id).toArray()[0];
-          if (old) { if (old.guest !== guest.id) throw new Fail(409, 'taken'); return json({ ok: true }); } // wiederholter Upload
+          if (old) { if (old.guest !== guest.id) throw new Fail(409, 'taken'); return false; } // wiederholter Upload
           const used = this.sql.exec('SELECT used FROM guests WHERE id = ?', guest.id).one().used;
           if (used >= LIMITS.photos) throw new Fail(409, 'film_full');
           const n = this.sql.exec('INSERT INTO photos (id, guest, taken, thumb) VALUES (?, ?, ?, ?) RETURNING n', id, guest.id, taken, thumb).one().n;
           this.sql.exec('INSERT INTO files (n, data) VALUES (?, ?)', n, full);
           this.sql.exec('UPDATE guests SET used = used + 1 WHERE id = ?', guest.id);
-          return json({ ok: true }, 201);
+          return true;
         });
+        if (saved) this.count.photos++;
+        return json({ ok: true }, saved ? 201 : 200);
       }
 
       case 'GET photos': {
@@ -150,7 +162,7 @@ export class Party extends DurableObject {
         // Seitenweise mit eingebetteten Vorschaubildern, das spart viele einzelne Anfragen.
         const [t, n] = (url.searchParams.get('after') ?? '0.0').split('.').map(Number);
         if (!Number.isFinite(t) || !Number.isFinite(n)) throw new Fail(400, 'bad_request');
-        const rows = this.sql.exec('SELECT p.n, p.id, p.taken, p.thumb, p.guest, g.name FROM photos p JOIN guests g ON g.id = p.guest WHERE (p.taken, p.n) > (?, ?) ORDER BY p.taken, p.n LIMIT ?', t, n, LIMITS.page).toArray();
+        const rows = this.sql.exec('SELECT n, id, taken, thumb, guest, (SELECT name FROM guests WHERE id = photos.guest) name FROM photos INDEXED BY by_time WHERE (taken, n) > (?, ?) ORDER BY taken, n LIMIT ?', t, n, LIMITS.page).toArray();
         const last = rows.at(-1);
         return json({
           photos: rows.map(r => ({ id: r.id, taken: r.taken, by: r.name, mine: r.guest === guest?.id, thumb: new Uint8Array(r.thumb).toBase64?.() ?? base64(r.thumb) })),
@@ -163,6 +175,7 @@ export class Party extends DurableObject {
         if (!row) throw new Fail(404, 'no_photo');
         if (!host && row.guest !== guest?.id) throw new Fail(403, 'not_yours');
         this.ctx.storage.transactionSync(() => { this.sql.exec('DELETE FROM files WHERE n = ?', row.n); this.sql.exec('DELETE FROM photos WHERE n = ?', row.n); });
+        this.count.photos--;
         return json({ ok: true });
       }
 
