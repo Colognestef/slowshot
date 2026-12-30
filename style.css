@@ -183,6 +183,7 @@ input[type=checkbox]:not(#shutter){width:24px;height:24px;margin:0;accent-color:
 .bag a.plain{display:flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:500}
 .bar{height:2px;background:var(--line)}.bar i{display:block;height:100%;width:0;background:var(--ink)}
 #bags>.plain{display:block;margin-top:4px}
+.bag .del{justify-self:start;margin-bottom:-14px;color:var(--dim)}
 .empty{font-size:19px;padding:10px 0 20px;display:grid;gap:22px;justify-items:start}
 .empty p{color:var(--dim);max-width:22em}
 

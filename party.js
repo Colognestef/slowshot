@@ -48,7 +48,7 @@ export async function openParty(id) {
   const mine = await record('party-' + id);
   let info;
   try { info = await get('GET', '/p/' + id, { token: mine?.party.token }); } catch (e) {
-    if (e.code === 'no_party' && mine) await db.deleteRoll(mine.id);
+    if (e.code === 'no_party' && mine) { await db.deleteRoll(mine.id); ui.useRoll(null, mine.id); }
     if (e.code === 'offline' && mine) return resume(mine);
     ui.toast(explain(e));
     return ui.home();
@@ -149,6 +149,7 @@ async function upload() {
         try {
           if (!s.up) { // einmal entwickeln, dann bleibt nur noch das Hochladen
             const up = await forUpload(await develop(s, r)), { raw, ...rest } = s;
+            if (!await record(r.id)) break; // Party inzwischen gelöscht
             s = { ...rest, up };
             await db.saveShot(s);
           }
@@ -222,6 +223,31 @@ export function calendarLink(r) {
   a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Slowshot//DE', 'BEGIN:VEVENT', `UID:${r.party.id}@slowshot`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(r.readyAt)}`, `DTEND:${z(r.readyAt + 900000)}`, `SUMMARY:${esc('Bilder von ' + r.party.name + ' sind entwickelt')}`, `URL:${linkTo(r.party.id)}`, `DESCRIPTION:${linkTo(r.party.id)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Slowshot', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'));
   return a;
 }
+// Hat der Gastgeber eine Party gelöscht, verschwindet sie auch bei den Gästen aus dem Labor.
+// Ein eingelegter Film, auf dem schon Bilder sind, bleibt: den nimmt niemand mitten im Knipsen aus der Kamera.
+async function tidy() {
+  let gone = false, empty = false;
+  for (const r of (await db.allRolls()).filter(r => r.id.startsWith('party-') || r.id.startsWith('host-'))) {
+    try { await get('GET', '/p/' + r.party.id, { token: r.party.token }); } catch (e) {
+      if (e.code !== 'no_party') { if (e.code === 'offline') return; continue; }
+      const now = await record(r.id);
+      if (!now || now.status === 'active' && now.count) continue;
+      await db.deleteRoll(r.id); gone = true;
+      if (now.status === 'active') { ui.useRoll(null, r.id); empty = true; }
+    }
+  }
+  if (empty && !$('camera').hidden) await ui.home(); else if (gone) ui.progress();
+}
+export const removeParty = guard(async r => {
+  let n = 0;
+  try { n = (await get('GET', '/p/' + r.party.id, { token: r.party.token })).photos; } catch (e) { if (e.code !== 'no_party') throw e; }
+  if (!await ui.ask(`„${r.party.name}“ löschen?`, `${n ? ui.photos(n) + ' und alle Namen werden' : 'Die Party wird'} sofort und endgültig gelöscht, für alle Gäste. Auch der QR-Code funktioniert dann nicht mehr.`, 'Endgültig löschen')) return;
+  try { await get('DELETE', '/p/' + r.party.id, { token: r.party.token }); } catch (e) { if (e.code !== 'no_party') throw e; }
+  await db.deleteRoll(r.id);
+  await db.deleteRoll('party-' + r.party.id); // den eigenen Gastfilm dieser Party gibt es dann auch nicht mehr
+  ui.useRoll(null, 'party-' + r.party.id);
+  await ui.goLab();
+});
 export let startParty = null;
 export const manage = guard(openHost);
 
@@ -280,15 +306,11 @@ export async function init(functions) {
     await get('POST', `/p/${hosting.party.id}/closed`, { token: hosting.party.token, body: { closed } });
     await refreshHost();
   });
-  $('host-delete').onclick = guard(async () => {
-    if (!await ui.ask('Party löschen?', 'Alle Bilder und Namen werden sofort und endgültig vom Server gelöscht, für alle Gäste.', 'Endgültig löschen')) return;
-    try { await get('DELETE', '/p/' + hosting.party.id, { token: hosting.party.token }); } catch (e) { if (e.code !== 'no_party') throw e; }
-    await db.deleteRoll(hosting.id);
-    await ui.goLab();
-  });
+  $('host-delete').onclick = () => removeParty(hosting);
 
   addEventListener('hashchange', () => { const id = partyInLink(); if (id) openParty(id).catch(console.error); });
   addEventListener('online', () => kick());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(500); });
   kick(1500);
+  setTimeout(() => tidy().catch(console.error), 1500);
 }

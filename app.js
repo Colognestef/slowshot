@@ -306,7 +306,7 @@ let labRolls = [];
 async function paintLab() {
   const stamp = r => r.droppedAt ?? r.createdAt;
   labRolls = (await db.allRolls()).filter(r => r.id !== roll?.id).sort((a, b) => (b.status === 'active') - (a.status === 'active') || stamp(b) - stamp(a));
-  $('bags').replaceChildren(...labRolls.map(bag));
+  $('bags').replaceChildren(...labRolls.map(r => { const a = bag(r); if (!r.id.startsWith('party-')) a.lastChild.append(remover(r)); return a; }));
   if (!labRolls.length) {
     const box = el('div', 'empty'), b = el('button', 'primary', 'Zur Kamera');
     b.onclick = goCamera; box.append(el('p', '', 'Noch kein Film im Labor. Knips einen voll oder gib ihn früher ab.'), b);
@@ -318,6 +318,27 @@ async function paintLab() {
   }
   if (party.enabled) { const b = el('button', 'plain', 'Party starten'); b.onclick = () => party.startParty(); $('bags').append(b); }
   tickLab();
+}
+// Löschen: eigene Filme und Partys, die man selbst veranstaltet. Als Gast kann man keine Party löschen.
+const developing = new Set();
+function remover(r) {
+  const b = el('button', 'plain del', r.status === 'host' ? 'Party löschen' : r.status === 'done' ? 'Album löschen' : 'Film löschen');
+  b.onclick = r.status === 'host' ? () => party.removeParty(r) : guard(() => removeFilm(r));
+  return b;
+}
+async function removeFilm(r) {
+  if (developing.has(r.id)) return toast('Dieser Film wird gerade entwickelt. Warte kurz.');
+  let title, text;
+  if (r.status === 'done') {
+    title = `Album vom ${day(r.createdAt)} löschen?`;
+    text = `${photos(r.count)} ${r.count === 1 ? 'wird' : 'werden'} endgültig gelöscht. Sichere vorher, was du behalten willst.`;
+  } else {
+    title = 'Film löschen?';
+    text = r.count ? `${photos(r.count)} ${r.count === 1 ? 'wird' : 'werden'} endgültig gelöscht, ohne dass du ${r.count === 1 ? 'es' : 'sie'} gesehen hast.` : 'Auf dem Film ist noch kein Bild.';
+  }
+  if (!await ask(title, text, 'Löschen')) return;
+  await db.deleteRoll(r.id);
+  await goLab();
 }
 function bag(r) {
   const a = el('article', 'bag'), flap = el('div', 'flap'), box = el('div', 'bag-in');
@@ -362,6 +383,7 @@ setInterval(() => { if (view === 'lab' && tickLab()) paintLab().catch(console.er
 async function developRoll(r, box, button) {
   const bar = el('div', 'bar'), fill = el('i'), text = el('p');
   bar.append(fill); button.hidden = true; box.append(bar, text);
+  developing.add(r.id);
   try {
     const shots = await db.shotsOf(r.id);
     for (const [i, s] of shots.entries()) {
@@ -376,7 +398,7 @@ async function developRoll(r, box, button) {
     }
     r.status = 'done';
     await db.saveRoll(r);
-  } finally { bar.remove(); text.remove(); button.hidden = false; }
+  } finally { developing.delete(r.id); bar.remove(); text.remove(); button.hidden = false; }
 }
 
 /* ---------- Abzüge ---------- */
@@ -552,9 +574,7 @@ async function share(files) {
   }
   return true;
 }
-$('toss').onclick = guard(async () => {
-  if (await ask('Abzüge wegwerfen?', `${photos(album.items.length)} von diesem Film werden endgültig gelöscht. Sichere vorher, was du behalten willst.`, 'Wegwerfen')) { await db.deleteRoll(album.roll.id); await goLab(); }
-});
+$('toss').onclick = guard(() => removeFilm(album.roll));
 
 /* ---------- Start ---------- */
 drawCamera($('body'));
