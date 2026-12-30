@@ -174,7 +174,17 @@ function turn() {
   }
   wheel.style.setProperty('--x', -Math.max(0, roll.count - 1 + wound) * PITCH + 'px');
 }
-const hint = () => $('hint').textContent = wound >= 1 ? 'Bereit' : 'Ring nach links ziehen, um weiterzuspulen';
+const hint = () => {
+  $('hint').classList.remove('warn'); wheel.classList.remove('nudge');
+  $('hint').textContent = wound >= 1 ? 'Bereit' : 'Ring nach links ziehen, um aufzuziehen';
+};
+function mustWind() { // ausgelöst, ohne aufzuziehen: deutlich zeigen, was fehlt
+  sound.locked();
+  hint();
+  $('hint').textContent = 'Bitte erst aufziehen: Ring nach links';
+  void $('hint').offsetWidth; // Animation bei jedem Drücken neu starten
+  $('hint').classList.add('warn'); wheel.classList.add('nudge');
+}
 
 // Der Auslöser ist ein echter iOS-Schalter: Der Fingertipp selbst löst auf iOS 18+ das haptische Klicken aus.
 $('shutter').onchange = guard(shoot);
@@ -184,7 +194,7 @@ async function shoot() {
   sound.wake();
   if (busy || !roll) return;
   if (roll.party && Date.now() >= roll.readyAt) return handIn(); // die Party ist vorbei
-  if (wound < 1) { sound.locked(); $('hint').textContent = 'Erst den Ring nach links ziehen'; return; }
+  if (wound < 1) return mustWind();
   const v = $('video');
   if (!stream || v.readyState < 2) return toast('Die Kamera ist noch nicht bereit.');
   busy = true;

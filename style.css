@@ -145,11 +145,16 @@ input[type=checkbox]:not(#shutter){width:24px;height:24px;margin:0;accent-color:
 .scale{top:0;height:42%;left:50%;right:auto;width:0;transform:translateX(var(--x,0px));font-weight:500;font-size:21px;line-height:1;color:var(--engrave)}
 .scale b{position:absolute;top:12px;width:60px;margin-left:-30px;text-align:center;font-weight:500}
 .scale i{position:absolute;bottom:0;width:1.5px;height:7px;margin-left:-.75px;background:var(--engrave);opacity:.65}
-.knurl{bottom:0;height:56%;background:linear-gradient(#0008,transparent 14%,#fff2 32%,transparent 60%,#000a),repeating-linear-gradient(90deg,var(--m-hi) 0 1.5px,var(--m) 1.5px 4px,var(--m-lo) 4px 8px);background-position:0 0,var(--x,0px) 0}
+.knurl{right:-40px;bottom:0;height:56%;background:linear-gradient(#0008,transparent 14%,#fff2 32%,transparent 60%,#000a),repeating-linear-gradient(90deg,var(--m-hi) 0 1.5px,var(--m) 1.5px 4px,var(--m-lo) 4px 8px);background-position:0 0,var(--x,0px) 0}
 #wheel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--ground),transparent 26% 74%,var(--ground));opacity:.88}
 .index{position:absolute;z-index:1;left:50%;top:0;width:3px;height:9px;margin-left:-1.5px;background:var(--red)}
-#hint{text-align:center;padding:9px 0 0;font-size:15px;color:var(--dim)}
-.controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-top:10px}
+#hint{align-self:center;display:grid;place-items:center;min-height:36px;margin-top:6px;padding:0 16px;border-radius:4px;text-align:center;font-size:15px;color:var(--dim)}
+#hint.warn{background:#d01f26;color:#fff;font-size:clamp(15px,4.3vw,17px);padding:0 12px;font-weight:600;animation:shake .38s}
+#wheel.nudge{box-shadow:0 0 0 2px #d01f26,0 0 22px #d01f26}
+#wheel.nudge :is(.scale,.knurl){animation:pull .7s .1s 2}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@keyframes pull{50%{translate:-34px 0}}
+.controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-top:6px}
 .tool{justify-self:start;min-width:72px;min-height:64px;padding:0;border:0;background:none;display:grid;justify-items:center;align-content:center;gap:5px;font-size:14px;font-weight:500}
 .tool:last-child{justify-self:end}
 .tool svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
